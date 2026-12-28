@@ -68,6 +68,22 @@ pub struct ComparisonSettings {
     pub ignore_regions: Vec<Rect>,
     /// Use only the supplied manual transform instead of automatic registration.
     pub manual_transform: Option<SimilarityTransform>,
+    /// Compare native vector geometry when both sources are vector PDFs.
+    #[serde(default = "yes")]
+    pub vector_compare: bool,
+    /// Centreline distance (px) under which vector geometry counts as unchanged.
+    #[serde(default = "default_vector_tolerance")]
+    pub vector_tolerance_px: f64,
+    /// Compare native PDF text when both sources carry it.
+    #[serde(default = "yes")]
+    pub text_compare: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+fn default_vector_tolerance() -> f64 {
+    0.6
 }
 
 impl Default for ComparisonSettings {
@@ -82,6 +98,9 @@ impl Default for ComparisonSettings {
             denoise: true,
             ignore_regions: Vec::new(),
             manual_transform: None,
+            vector_compare: true,
+            vector_tolerance_px: 0.6,
+            text_compare: true,
         }
     }
 }
@@ -239,8 +258,39 @@ pub struct ChangeRecord {
     pub measurements: ChangeMeasurements,
     /// Identifiers of records this one is linked with (e.g. both ends of a move).
     pub related_ids: Vec<String>,
+    /// Every analysis that found evidence for this change (`method` is the primary one).
+    #[serde(default)]
+    pub evidence_methods: Vec<DetectionMethod>,
+    /// Text before and after, exactly as extracted, for text and dimension changes.
+    #[serde(default)]
+    pub text: Option<TextChange>,
     pub created_at_ms: u64,
     pub modified_at_ms: u64,
+}
+
+/// Exact text evidence. Strings are kept verbatim (decimal points, signs,
+/// units and symbols are never normalised away); only runs of whitespace are
+/// collapsed for comparison.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TextChange {
+    pub before: Option<String>,
+    pub after: Option<String>,
+    /// Both sides parse as a numeric annotation (dimension, level, value).
+    pub numeric: bool,
+}
+
+/// Which analyses ran for a sheet pair and what they saw.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct AnalysisSummary {
+    pub raster: bool,
+    pub vector: bool,
+    pub text: bool,
+    pub original_segments: u64,
+    pub revised_segments: u64,
+    pub original_glyphs: u64,
+    pub revised_glyphs: u64,
+    /// Why vector or text comparison did not run, when it did not.
+    pub notes: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -263,6 +313,8 @@ pub struct StageTimings {
     pub import_ms: f64,
     pub registration_ms: f64,
     pub diff_ms: f64,
+    #[serde(default)]
+    pub vector_text_ms: f64,
     pub total_ms: f64,
 }
 
@@ -284,6 +336,8 @@ pub struct ComparisonResult {
     pub warnings: Vec<String>,
     pub timings: StageTimings,
     pub created_at_ms: u64,
+    #[serde(default)]
+    pub analysis: AnalysisSummary,
 }
 
 impl ComparisonResult {

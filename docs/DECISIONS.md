@@ -12,3 +12,9 @@
 | 2026-12-28 | Review decisions mutate the Rust record; UI shows returned copy | Exports must equal what the reviewer saw | UI-side state (risk of divergence) |
 | 2026-12-28 | Comparison results kept in memory only at M4 | Project format (SQLite, migrations, autosave) is M8 | JSON sidecar (would become a second format) |
 | 2026-12-28 | Dev/holdout splits by seed range (1+, 10001+) | Prevents leakage of related variants | Random split |
+| 2026-12-28 | Vector comparison as centreline point-set coverage, not entity matching | Invariant to serialisation (order, direction, splits, rect vs lines) by construction; reuses raster grouping/classification | Entity-level Hausdorff matching with R-tree (needed later for layer/property diffs per entity) |
+| 2026-12-28 | Text comparison on native PDF text only, no OCR | Exact strings, no OCR licensing/accuracy risk; OCR only if real scans need it | Tesseract/ONNX OCR (deferred) |
+| 2026-12-28 | Fusion precedence text > vector > raster, union-find on 6 px proximity | Most exact evidence decides category; every source stays traceable in `evidence_methods` | Per-analysis lists shown separately (confusing, duplicates) |
+| 2026-12-28 | Schema v2: `evidence_methods`, `text`, `analysis`, vector/text settings; new fields have serde defaults | Backward-compatible reading of v1 JSON | Separate evidence table (premature before project format) |
+| 2026-12-28 | Holdout seeds moved to 1,000,001+ | Old holdout base 10,001 overlapped the dev seeds of the last dev scenario (drawing seeds shared across splits) | Keep and document (rejected: leakage) |
+| 2026-12-28 | Raster significance stays 2.6 px | Dev sweep: 2.2 px gave no recall gain; 2.0 px produced 239 false changes on DPI-only pairs and 1141 on transformed pairs | Lower significance for compact regions (not justified by data) |

@@ -11,7 +11,7 @@ use plandiff_contracts::{
     SCHEMA_VERSION,
 };
 use plandiff_image::Gray;
-use plandiff_import::{ImportError, ImportLimits, ImportedPage};
+use plandiff_import::{ImportError, ImportLimits, ImportedPage, PageContent};
 use plandiff_raster_diff::{DiffLayers, PairIdentity};
 use plandiff_registration::{prepare, register_prepared, RegistrationOptions};
 use std::path::Path;
@@ -85,21 +85,58 @@ pub fn compare_files(
     let limits = ImportLimits::default();
     let t0 = Instant::now();
     progress(Stage::ImportOriginal);
-    let a = plandiff_import::import_page(original, original_page, settings.render_dpi, &limits)?;
+    let name = |p: &Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "document".into());
+    let bytes_a = plandiff_import::read_source(original, &limits)?;
+    let a = plandiff_import::import_page_bytes(&bytes_a, &name(original), original_page, settings.render_dpi, &limits)?;
     cancel.check()?;
     progress(Stage::ImportRevised);
-    let b = plandiff_import::import_page(revised, revised_page, settings.render_dpi, &limits)?;
+    let bytes_b = plandiff_import::read_source(revised, &limits)?;
+    let b = plandiff_import::import_page_bytes(&bytes_b, &name(revised), revised_page, settings.render_dpi, &limits)?;
+    cancel.check()?;
+    // Native content is extracted only when both sides are PDFs.
+    let native = if (settings.vector_compare || settings.text_compare)
+        && a.source.format == contracts::SourceFormat::Pdf
+        && b.source.format == contracts::SourceFormat::Pdf
+    {
+        let ca = plandiff_import::extract_page_content(&bytes_a, original_page, settings.render_dpi, &limits);
+        let cb = plandiff_import::extract_page_content(&bytes_b, revised_page, settings.render_dpi, &limits);
+        match (ca, cb) {
+            (Ok(ca), Ok(cb)) => Native::Both(ca, cb),
+            _ => Native::Failed,
+        }
+    } else {
+        Native::NotPdf
+    };
+    drop((bytes_a, bytes_b));
     cancel.check()?;
     let import_ms = t0.elapsed().as_secs_f64() * 1000.0;
-    let mut c = compare_pages(a, b, settings, cancel, progress)?;
+    let mut c = compare_pages_with_native(a, b, native, settings, cancel, progress)?;
     c.result.timings.import_ms = import_ms;
     c.result.timings.total_ms += import_ms;
     Ok(c)
 }
 
+/// Native PDF content available for a sheet pair.
+pub enum Native {
+    Both(PageContent, PageContent),
+    NotPdf,
+    Failed,
+}
+
 pub fn compare_pages(
     a: ImportedPage,
     b: ImportedPage,
+    settings: &ComparisonSettings,
+    cancel: &CancelToken,
+    progress: &dyn Fn(Stage),
+) -> Result<Comparison, CoreError> {
+    compare_pages_with_native(a, b, Native::NotPdf, settings, cancel, progress)
+}
+
+pub fn compare_pages_with_native(
+    a: ImportedPage,
+    b: ImportedPage,
+    native: Native,
     settings: &ComparisonSettings,
     cancel: &CancelToken,
     progress: &dyn Fn(Stage),
@@ -126,11 +163,96 @@ pub fn compare_pages(
         original_sha256: a.source.sha256.clone(),
         revised_sha256: b.source.sha256.clone(),
     };
-    let diff = plandiff_raster_diff::compare(&a.raster, &b.raster, &registration, settings, &identity);
+    let mut diff = plandiff_raster_diff::compare(&a.raster, &b.raster, &registration, settings, &identity);
     let diff_ms = t1.elapsed().as_secs_f64() * 1000.0;
     cancel.check()?;
 
     let mut warnings = registration.warnings.clone();
+    // Vector and text evidence, then fusion into one authoritative list.
+    let t2 = Instant::now();
+    let mut analysis = contracts::AnalysisSummary { raster: true, ..Default::default() };
+    let (mut vector_records, mut text_diffs) = (None, None);
+    match native {
+        Native::NotPdf => analysis.notes.push("Vector and text comparison need both revisions as PDF.".into()),
+        Native::Failed => analysis.notes.push("Native PDF content could not be read; compared the rendered pages only.".into()),
+        Native::Both(ca, cb) => {
+            analysis.original_segments = ca.segments.len() as u64;
+            analysis.revised_segments = cb.segments.len() as u64;
+            analysis.original_glyphs = ca.glyphs.len() as u64;
+            analysis.revised_glyphs = cb.glyphs.len() as u64;
+            if !settings.vector_compare {
+                analysis.notes.push("Vector comparison is turned off.".into());
+            } else if ca.segments.is_empty() || cb.segments.is_empty() {
+                analysis.notes.push("At least one revision has no vector geometry (for example a scanned sheet); compared the rendered pages only.".into());
+            } else if ca.truncated || cb.truncated {
+                analysis.notes.push("Vector geometry exceeds the extraction limit; compared the rendered pages only.".into());
+            } else {
+                let vd = plandiff_vector_diff::compare(&ca.segments, &cb.segments, &registration.transform, &diff.layers.coverage, settings.vector_tolerance_px);
+                let boundary = diff.layers.coverage.erode(3);
+                let (sa, sr) = (&vd.sep_added, &vd.sep_removed);
+                let sep_a = |i: usize| sa[i];
+                let sep_r = |i: usize| sr[i];
+                let rec = plandiff_raster_diff::build_records(&plandiff_raster_diff::RecordParams {
+                    w: b.raster.w,
+                    h: b.raster.h,
+                    added: &vd.added,
+                    removed: &vd.removed,
+                    sep_added: &sep_a,
+                    sep_removed: &sep_r,
+                    boundary: &boundary,
+                    group_distance_px: settings.group_distance_px,
+                    min_region_pixels: 3,
+                    significance_px: (1.6 * settings.vector_tolerance_px).max(1.0),
+                    tolerance_px: settings.vector_tolerance_px,
+                    size_scale: 12.0,
+                    method: contracts::DetectionMethod::Vector,
+                    registration: &registration,
+                    identity: &identity,
+                });
+                if vd.stats.width_changed_samples >= 40 {
+                    warnings.push(format!(
+                        "Line weights differ along about {} px of unchanged geometry (presentation only, not reported as changes).",
+                        vd.stats.width_changed_samples
+                    ));
+                }
+                // Vector evidence also enters the evidence layers.
+                diff.layers.added = diff.layers.added.or(&rec.added.dilate(1).and(&diff.layers.ink_revised.or(&rec.added)));
+                diff.layers.removed = diff.layers.removed.or(&rec.removed.dilate(1).and(&diff.layers.ink_original.or(&rec.removed)));
+                analysis.vector = true;
+                vector_records = Some(rec.changes);
+            }
+            if !settings.text_compare {
+                analysis.notes.push("Text comparison is turned off.".into());
+            } else if ca.glyphs.is_empty() || cb.glyphs.is_empty() {
+                if !(ca.glyphs.is_empty() && cb.glyphs.is_empty()) {
+                    analysis.notes.push("Only one revision carries native text (text may have been converted to outlines); text was compared visually only.".into());
+                }
+            } else {
+                let ta = plandiff_text_diff::tokenize(&ca.glyphs);
+                let tb = plandiff_text_diff::tokenize(&cb.glyphs);
+                let cov = &diff.layers.coverage;
+                let inside = |r: &contracts::Rect| {
+                    let c = r.center();
+                    c.x >= 0.0 && c.y >= 0.0 && (c.x as usize) < cov.w && (c.y as usize) < cov.h && cov.get(c.x as usize, c.y as usize)
+                };
+                let d: Vec<_> = plandiff_text_diff::diff(&ta, &tb, &registration.transform).into_iter().filter(|t| inside(&t.bounds)).collect();
+                analysis.text = true;
+                text_diffs = Some(d);
+            }
+        }
+    }
+    if analysis.vector || analysis.text {
+        diff.changes = plandiff_fusion::fuse(plandiff_fusion::FusionInput {
+            raster: std::mem::take(&mut diff.changes),
+            vector: vector_records,
+            text: text_diffs,
+            registration: &registration,
+            identity: &identity,
+        });
+    }
+    let vector_text_ms = t2.elapsed().as_secs_f64() * 1000.0;
+    cancel.check()?;
+
     let authoritative = registration.quality != RegistrationQuality::Unreliable;
     let changed: u64 = diff.layers.added.count() + diff.layers.removed.count();
     let ink: u64 = diff.layers.ink_revised.count().max(1);
@@ -162,8 +284,9 @@ pub fn compare_pages(
         changes: diff.changes,
         authoritative,
         warnings,
-        timings: StageTimings { import_ms: 0.0, registration_ms, diff_ms, total_ms: registration_ms + diff_ms },
+        timings: StageTimings { import_ms: 0.0, registration_ms, diff_ms, vector_text_ms, total_ms: registration_ms + diff_ms + vector_text_ms },
         created_at_ms: now_ms(),
+        analysis,
     };
     Ok(Comparison { result, revised: b.raster, layers: diff.layers })
 }

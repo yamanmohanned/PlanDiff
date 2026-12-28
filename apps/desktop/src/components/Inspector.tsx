@@ -2,6 +2,8 @@ import { useState } from "react";
 import { CATEGORY_LABEL, REVIEW_LABEL, type ReviewStatus } from "../contracts";
 import { useStore } from "../state/store";
 
+const METHOD_LABEL: Record<string, string> = { raster: "Rendered image", vector: "Vector geometry", text: "PDF text", manual: "Reviewer" };
+
 const ACTIONS: { status: ReviewStatus; key: string }[] = [
   { status: "confirmed", key: "C" },
   { status: "dismissed", key: "D" },
@@ -25,11 +27,17 @@ export function Inspector() {
       <dl className="kv">
         <dt>ID</dt><dd className="mono">{c.id}</dd>
         <dt>Location</dt><dd>{Math.round(c.bounds_revised.x0)}, {Math.round(c.bounds_revised.y0)} → {Math.round(c.bounds_revised.x1)}, {Math.round(c.bounds_revised.y1)} px</dd>
-        <dt>Evidence</dt><dd>+{m.added_pixels} / −{m.removed_pixels} px · separation {m.mean_separation_px.toFixed(1)} px</dd>
+        <dt>Size</dt><dd>+{m.added_pixels} / −{m.removed_pixels} px · separation {m.mean_separation_px.toFixed(1)} px</dd>
         {m.displacement_px && <><dt>Displacement</dt><dd>{m.displacement_px.x.toFixed(1)}, {m.displacement_px.y.toFixed(1)} px</dd></>}
         <dt>Confidence</dt><dd title="Heuristic score from alignment quality and evidence size. Not a professional approval.">{(c.confidence * 100).toFixed(0)}% (heuristic)</dd>
-        <dt>Method</dt><dd>{c.method}</dd>
+        <dt>Evidence</dt><dd>{(c.evidence_methods?.length ? c.evidence_methods : [c.method]).map((m) => METHOD_LABEL[m] ?? m).join(" + ")}</dd>
       </dl>
+      {c.text && (
+        <div className="textchange">
+          <div className="tc-row"><span className="tc-label">Before</span><span className="mono tc-before">{c.text.before ?? "(none)"}</span></div>
+          <div className="tc-row"><span className="tc-label">After</span><span className="mono tc-after">{c.text.after ?? "(none)"}</span></div>
+        </div>
+      )}
       {c.uncertainty_notes.length > 0 && <ul className="notes">{c.uncertainty_notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
       <div className="review">
         <div className="eyebrow">Review · {REVIEW_LABEL[c.review_status]}</div>

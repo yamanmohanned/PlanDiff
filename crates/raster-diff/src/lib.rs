@@ -123,63 +123,46 @@ fn mask_from_pixels(w: usize, h: usize, px: &[u32]) -> Mask {
     m
 }
 
-/// Compare an original sheet against a revised sheet given a registration.
-pub fn compare(
-    original: &Gray,
-    revised: &Gray,
-    registration: &RegistrationReport,
-    settings: &ComparisonSettings,
-    identity: &PairIdentity,
-) -> DiffOutput {
-    let (w, h) = (revised.w, revised.h);
-    let (aligned, raw_cov) = warp_similarity(original, &registration.transform, w, h);
-    // Pixels at the very border of the warped sheet are interpolation artefacts.
-    let mut coverage = raw_cov.erode(2);
-    let mut ignored = 0u64;
-    for r in &settings.ignore_regions {
-        let x0 = r.x0.max(0.0).floor() as usize;
-        let y0 = r.y0.max(0.0).floor() as usize;
-        let x1 = (r.x1.ceil() as usize).min(w);
-        let y1 = (r.y1.ceil() as usize).min(h);
-        for y in y0..y1 {
-            for x in x0..x1 {
-                if coverage.get(x, y) {
-                    ignored += 1;
-                }
-                coverage.set(x, y, false);
-            }
-        }
-    }
+/// Inputs for turning change-pixel masks into change records. Shared by the
+/// raster and vector comparisons so both classify changes identically.
+pub struct RecordParams<'a> {
+    pub w: usize,
+    pub h: usize,
+    pub added: &'a Mask,
+    pub removed: &'a Mask,
+    /// Separation (px) of an added / removed pixel from the other revision.
+    pub sep_added: &'a (dyn Fn(usize) -> f32 + Sync),
+    pub sep_removed: &'a (dyn Fn(usize) -> f32 + Sync),
+    /// Pixels outside this mask are near the edge of the common area.
+    pub boundary: &'a Mask,
+    pub group_distance_px: f64,
+    pub min_region_pixels: u32,
+    pub significance_px: f64,
+    pub tolerance_px: f64,
+    /// Pixel count at which region size stops lowering confidence (~63%).
+    pub size_scale: f64,
+    pub method: DetectionMethod,
+    pub registration: &'a RegistrationReport,
+    pub identity: &'a PairIdentity,
+}
 
-    let ink_a = ink_mask(&aligned, settings.ink_contrast);
-    let ink_b = ink_mask(revised, settings.ink_contrast);
-    let field_a = distance_transform(&ink_a);
-    let field_b = distance_transform(&ink_b);
-    let tol2 = (settings.tolerance_px * settings.tolerance_px) as f32;
+pub struct RecordOutput {
+    pub changes: Vec<ChangeRecord>,
+    pub added: Mask,
+    pub removed: Mask,
+    pub suppressed: u32,
+}
 
-    let mut raw_added = Mask::new(w, h);
-    let mut raw_removed = Mask::new(w, h);
-    for i in 0..w * h {
-        if coverage.data[i] == 0 {
-            continue;
-        }
-        if ink_b.data[i] != 0 && field_a.dist2[i] > tol2 {
-            raw_added.data[i] = 1;
-        }
-        if ink_a.data[i] != 0 && field_b.dist2[i] > tol2 {
-            raw_removed.data[i] = 1;
-        }
-    }
-    let speck = if settings.denoise { 4 } else { 1 };
-    let added = drop_specks(&raw_added, speck);
-    let removed = drop_specks(&raw_removed, speck);
-
+/// Group change pixels, filter by size and significance, classify (added,
+/// removed, modified, moved candidate) and build records.
+pub fn build_records(p: &RecordParams<'_>) -> RecordOutput {
+    let (w, h) = (p.w, p.h);
+    let (added, removed) = (p.added, p.removed);
     // Group nearby change pixels into regions.
     let changed = added.or(&removed);
-    let grouped = changed.dilate_disk(settings.group_distance_px / 2.0);
+    let grouped = changed.dilate_disk(p.group_distance_px / 2.0);
     let (labels, comps) = connected_components(&grouped);
     let mut regions: Vec<Region> = (0..comps.len()).map(|_| Region::new()).collect();
-    let boundary = raw_cov.erode(2 + settings.tolerance_px.ceil() as usize + 2);
     for i in 0..w * h {
         let l = labels[i];
         if l == 0 || changed.data[i] == 0 {
@@ -188,14 +171,14 @@ pub fn compare(
         let r = &mut regions[(l - 1) as usize];
         let (x, y) = (i % w, i / w);
         r.grow(x, y);
-        if boundary.data[i] == 0 {
+        if p.boundary.data[i] == 0 {
             r.near_boundary = true;
         }
         if added.data[i] != 0 {
             r.added += 1;
             r.sum_a.0 += x as f64;
             r.sum_a.1 += y as f64;
-            let d = field_a.dist2[i].sqrt();
+            let d = (p.sep_added)(i);
             r.sep_sum += d as f64;
             r.sep_max = r.sep_max.max(d);
             r.added_px.push(i as u32);
@@ -204,18 +187,18 @@ pub fn compare(
             r.removed += 1;
             r.sum_r.0 += x as f64;
             r.sum_r.1 += y as f64;
-            let d = field_b.dist2[i].sqrt();
+            let d = (p.sep_removed)(i);
             r.sep_sum += d as f64;
             r.sep_max = r.sep_max.max(d);
             r.removed_px.push(i as u32);
         }
     }
-    regions.retain(|r| r.total() >= settings.min_region_pixels.max(1));
+    regions.retain(|r| r.total() >= p.min_region_pixels.max(1));
     let before = regions.len();
-    regions.retain(|r| r.sep_max as f64 >= settings.significance_px);
+    regions.retain(|r| r.sep_max as f64 >= p.significance_px);
     let suppressed = (before - regions.len()) as u32;
 
-    let base_conf = match registration.quality {
+    let base_conf = match p.registration.quality {
         RegistrationQuality::Reliable => 0.92,
         RegistrationQuality::Questionable => 0.6,
         RegistrationQuality::Unreliable => 0.25,
@@ -225,9 +208,9 @@ pub fn compare(
         stable_id(
             "chg",
             &[
-                &identity.original_sha256,
-                &identity.revised_sha256,
-                &identity.sheet_id,
+                &p.identity.original_sha256,
+                &p.identity.revised_sha256,
+                &p.identity.sheet_id,
                 &format!("{:.0},{:.0},{:.0},{:.0}", r.x0, r.y0, r.x1, r.y1),
                 cat.label(),
             ],
@@ -321,7 +304,7 @@ pub fn compare(
 
     let rects: Vec<Rect> = drafts.iter().map(|d| regions[d.region].rect()).collect();
     let ids: Vec<String> = drafts.iter().zip(&rects).map(|(d, r)| make_id(r, d.category)).collect();
-    let inv = registration.inverse_transform;
+    let inv = p.registration.inverse_transform;
     let mut changes: Vec<ChangeRecord> = drafts
         .iter()
         .enumerate()
@@ -329,30 +312,30 @@ pub fn compare(
             let r = &regions[d.region];
             let total = r.total() as f64;
             let mean_sep = r.sep_sum / total;
-            let size_f = 1.0 - (-total / 40.0).exp();
-            let sep_f = (mean_sep / (2.0 * settings.tolerance_px)).min(1.0);
+            let size_f = 1.0 - (-total / p.size_scale).exp();
+            let sep_f = (mean_sep / (2.0 * p.tolerance_px)).min(1.0);
             let mut conf = base_conf * (0.5 + 0.5 * size_f) * (0.6 + 0.4 * sep_f);
             let mut notes = d.notes.clone();
             if r.near_boundary {
                 conf *= 0.7;
                 notes.push("Close to the edge of the common sheet area; may be caused by partial overlap.".into());
             }
-            if mean_sep < 1.5 * settings.tolerance_px {
+            if mean_sep < 1.5 * p.tolerance_px {
                 notes.push("Separation is close to the comparison tolerance; may be a line-weight or alignment difference.".into());
             }
-            if registration.quality != RegistrationQuality::Reliable {
+            if p.registration.quality != RegistrationQuality::Reliable {
                 notes.push("Registration is not reliable for this sheet pair.".into());
             }
             let rect = rects[k];
             ChangeRecord {
                 id: ids[k].clone(),
-                original_revision: identity.original_revision.clone(),
-                revised_revision: identity.revised_revision.clone(),
-                sheet_id: identity.sheet_id.clone(),
+                original_revision: p.identity.original_revision.clone(),
+                revised_revision: p.identity.revised_revision.clone(),
+                sheet_id: p.identity.sheet_id.clone(),
                 bounds_revised: rect,
                 bounds_original: inv.apply_rect_bbox(&rect),
                 category: d.category,
-                method: DetectionMethod::Raster,
+                method: p.method,
                 confidence: (conf * 1000.0).round() / 1000.0,
                 uncertainty_notes: notes,
                 origin: RecordOrigin::Machine,
@@ -366,6 +349,8 @@ pub fn compare(
                     displacement_px: d.displacement,
                 },
                 related_ids: d.related.iter().map(|&j| ids[j].clone()).collect(),
+                evidence_methods: vec![p.method],
+                text: None,
                 created_at_ms: now,
                 modified_at_ms: now,
             }
@@ -390,6 +375,82 @@ pub fn compare(
             final_removed.data[i as usize] = 1;
         }
     }
+
+    RecordOutput { changes, added: final_added, removed: final_removed, suppressed }
+}
+
+/// Compare an original sheet against a revised sheet given a registration.
+pub fn compare(
+    original: &Gray,
+    revised: &Gray,
+    registration: &RegistrationReport,
+    settings: &ComparisonSettings,
+    identity: &PairIdentity,
+) -> DiffOutput {
+    let (w, h) = (revised.w, revised.h);
+    let (aligned, raw_cov) = warp_similarity(original, &registration.transform, w, h);
+    // Pixels at the very border of the warped sheet are interpolation artefacts.
+    let mut coverage = raw_cov.erode(2);
+    let mut ignored = 0u64;
+    for r in &settings.ignore_regions {
+        let x0 = r.x0.max(0.0).floor() as usize;
+        let y0 = r.y0.max(0.0).floor() as usize;
+        let x1 = (r.x1.ceil() as usize).min(w);
+        let y1 = (r.y1.ceil() as usize).min(h);
+        for y in y0..y1 {
+            for x in x0..x1 {
+                if coverage.get(x, y) {
+                    ignored += 1;
+                }
+                coverage.set(x, y, false);
+            }
+        }
+    }
+
+    let ink_a = ink_mask(&aligned, settings.ink_contrast);
+    let ink_b = ink_mask(revised, settings.ink_contrast);
+    let field_a = distance_transform(&ink_a);
+    let field_b = distance_transform(&ink_b);
+    let tol2 = (settings.tolerance_px * settings.tolerance_px) as f32;
+
+    let mut raw_added = Mask::new(w, h);
+    let mut raw_removed = Mask::new(w, h);
+    for i in 0..w * h {
+        if coverage.data[i] == 0 {
+            continue;
+        }
+        if ink_b.data[i] != 0 && field_a.dist2[i] > tol2 {
+            raw_added.data[i] = 1;
+        }
+        if ink_a.data[i] != 0 && field_b.dist2[i] > tol2 {
+            raw_removed.data[i] = 1;
+        }
+    }
+    let speck = if settings.denoise { 4 } else { 1 };
+    let added = drop_specks(&raw_added, speck);
+    let removed = drop_specks(&raw_removed, speck);
+
+    let boundary = raw_cov.erode(2 + settings.tolerance_px.ceil() as usize + 2);
+    let sep_a = |i: usize| field_a.dist2[i].sqrt();
+    let sep_b = |i: usize| field_b.dist2[i].sqrt();
+    let rec = build_records(&RecordParams {
+        w,
+        h,
+        added: &added,
+        removed: &removed,
+        sep_added: &sep_a,
+        sep_removed: &sep_b,
+        boundary: &boundary,
+        group_distance_px: settings.group_distance_px,
+        min_region_pixels: settings.min_region_pixels,
+        significance_px: settings.significance_px,
+        tolerance_px: settings.tolerance_px,
+        size_scale: 40.0,
+        method: DetectionMethod::Raster,
+        registration,
+        identity,
+    });
+    let (changes, final_added, final_removed, suppressed) = (rec.changes, rec.added, rec.removed, rec.suppressed);
 
     // Coverage statistics.
     let common = coverage.count();

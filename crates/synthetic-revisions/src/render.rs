@@ -76,18 +76,86 @@ pub fn rasterize(scene: &Scene, t: &SimilarityTransform, w: u32, h: u32, stroke_
     g
 }
 
+/// How a scene is serialised into PDF.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct PdfOptions {
+    /// Write labels, dimensions and title text as real PDF text (Helvetica)
+    /// instead of stroked outlines.
+    pub native_text: bool,
+    /// Serialise the same geometry differently: reversed element order,
+    /// reversed and split lines, rectangles as four lines, reversed arcs.
+    pub equivalent_rewrite: bool,
+}
+
 /// Export `scene` as a single-page vector PDF. Sheet units are pixels at
 /// `units_dpi`; the PDF page uses points (1/72 in), so the page renders back
 /// to the same raster at `units_dpi`.
 pub fn to_pdf(scene: &Scene, units_dpi: f32) -> Vec<u8> {
+    to_pdf_with(scene, units_dpi, PdfOptions::default())
+}
+
+fn rewrite(p: &Prim) -> Vec<Prim> {
+    match *p {
+        Prim::Line { x0, y0, x1, y1, w } => {
+            let (mx, my) = (x0 + (x1 - x0) * 0.37, y0 + (y1 - y0) * 0.37);
+            vec![Prim::Line { x0: x1, y0: y1, x1: mx, y1: my, w }, Prim::Line { x0: mx, y0: my, x1: x0, y1: y0, w }]
+        }
+        Prim::Arc { cx, cy, r, a0, a1, w } => vec![Prim::Arc { cx, cy, r, a0: a1, a1: a0, w }],
+        Prim::Rect { x, y, rw, rh, w, fill: false } => vec![
+            Prim::Line { x0: x, y0: y + rh, x1: x, y1: y, w },
+            Prim::Line { x0: x + rw, y0: y + rh, x1: x, y1: y + rh, w },
+            Prim::Line { x0: x + rw, y0: y, x1: x + rw, y1: y + rh, w },
+            Prim::Line { x0: x, y0: y, x1: x + rw, y1: y, w },
+        ],
+        _ => vec![p.clone()],
+    }
+}
+
+pub fn to_pdf_with(scene: &Scene, units_dpi: f32, opts: PdfOptions) -> Vec<u8> {
+    use crate::scene::ElementKind as K;
     let k = 72.0 / units_dpi;
     let page_h = scene.height * k;
     let mut c = String::new();
     c.push_str("1 J 1 j 0 g 0 G\n");
     // Flip y: PDF origin is bottom-left.
     let p = |x: f32, y: f32| (x * k, page_h - y * k);
+    // Painting order is kept (paper-coloured fills must stay after the ink
+    // they cover); only the serialisation of each primitive changes, and runs
+    // of ink primitives between fills are emitted in reverse.
     for el in &scene.elements {
-        for prim in &el.prims {
+        if opts.native_text && matches!(el.kind, K::TitleText | K::DimensionText | K::RoomLabel) {
+            if let Some(text) = &el.text {
+                // Recover the stroke text box: left edge, cap top and cap height.
+                let (mut x0, mut y0, mut y1) = (f32::MAX, f32::MAX, f32::MIN);
+                for prim in &el.prims {
+                    if let Prim::Line { x0: a, y0: b, x1: c2, y1: d, .. } = *prim {
+                        x0 = x0.min(a).min(c2);
+                        y0 = y0.min(b).min(d);
+                        y1 = y1.max(b).max(d);
+                    }
+                }
+                let cap = (y1 - y0).max(1.0);
+                let size = cap / 0.718 * k;
+                let o = p(x0, y1);
+                c.push_str(&format!("BT /F1 {size:.3} Tf {:.3} {:.3} Td ({}) Tj ET\n", o.0, o.1, text.replace('\\', "\\\\").replace('(', "\\(").replace(')', "\\)")));
+                continue;
+            }
+        }
+        let prims: Vec<Prim> = if opts.equivalent_rewrite {
+            let mut out = Vec::new();
+            for run in el.prims.split_inclusive(|p| matches!(p, Prim::Erase { .. })) {
+                let (ink, erase) = match run.last() {
+                    Some(Prim::Erase { .. }) => (&run[..run.len() - 1], Some(run[run.len() - 1].clone())),
+                    _ => (run, None),
+                };
+                out.extend(ink.iter().rev().flat_map(rewrite));
+                out.extend(erase);
+            }
+            out
+        } else {
+            el.prims.clone()
+        };
+        for prim in &prims {
             match *prim {
                 Prim::Line { x0, y0, x1, y1, w } => {
                     let (a, b) = (p(x0, y0), p(x1, y1));
@@ -128,11 +196,12 @@ pub fn to_pdf(scene: &Scene, units_dpi: f32) -> Vec<u8> {
         "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
         format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {:.3} {:.3}] /Contents 4 0 R /Resources << >> >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {:.3} {:.3}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
             scene.width * k,
             page_h
         ),
         format!("<< /Length {} >>\nstream\n{}endstream", c.len(), c),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_string(),
     ];
     let mut out = b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec();
     let mut offsets = Vec::new();

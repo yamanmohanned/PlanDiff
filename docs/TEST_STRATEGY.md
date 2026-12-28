@@ -16,13 +16,13 @@
 | # | Scenario | Coverage |
 |---|---|---|
 | 1 | Self-compare yields no changes | `self_comparison_has_no_changes`, eval "identical" |
-| 2 | Equivalent vector geometry yields no false changes | pending vector-diff (M5); raster path covered by "vector PDF import" eval |
+| 2 | Equivalent vector geometry yields no false changes | `equivalent_vector_geometry_has_no_changes`, `equivalent_serialisations_produce_nothing`, eval "same geometry, rewritten PDF" |
 | 3 | Different DPI alone yields no changes | `rotation_translation_and_dpi_only_produce_no_changes`, eval "DPI only" |
 | 4 | Rotation/translation corrected without hiding changes | same + `transformed_changes_are_still_detected`, registration unit tests |
 | 5 | Added geometry detected | `clean_changes_are_detected_without_false_positives` |
 | 6 | Removed geometry detected | same |
 | 7 | Moved geometry identified or marked ambiguous | eval "moves flagged" column; MovedCandidate with uncertainty note |
-| 8 | Numeric dimension changes preserved | synthetic dimension edits; single-glyph misses are a known limitation |
+| 8 | Numeric dimension changes preserved | `native_text_dimension_values_are_preserved` (exact before/after), `sign_and_decimal_are_meaningful`, `vector_geometry_catches_single_digit_stroke_edits`, eval "Exact text" column; raster-only inputs keep the single-glyph limitation |
 | 9 | Partial overlap is not false removal | `partial_overlap_is_not_reported_as_removal`, eval "25% crop" |
 | 10 | Unreliable alignment warns | `unrelated_content_is_not_authoritative`, registration unit test, eval "unrelated" |
 | 11 | Reordered drawing sets matched or flagged | pending (sheet matching) |
@@ -41,4 +41,4 @@ transform (median and max over a 9x9 grid), reliability rate, runtime.
 
 ## Rules
 
-Never weaken thresholds to pass. Tune on dev seeds only; report holdout.
+Never weaken thresholds to pass. Tune on dev seeds (1+) only; report holdout (1000001+).

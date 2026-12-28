@@ -135,3 +135,71 @@ fn vector_pdf_end_to_end() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+fn write_pdfs(tag: &str, a: &plandiff_synth::scene::Scene, b: &plandiff_synth::scene::Scene, oa: plandiff_synth::render::PdfOptions, ob: plandiff_synth::render::PdfOptions) -> (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) {
+    let dir = std::env::temp_dir().join(format!("plandiff-{tag}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (pa, pb) = (dir.join("a.pdf"), dir.join("b.pdf"));
+    std::fs::write(&pa, plandiff_synth::render::to_pdf_with(a, plandiff_synth::UNITS_DPI, oa)).unwrap();
+    std::fs::write(&pb, plandiff_synth::render::to_pdf_with(b, plandiff_synth::UNITS_DPI, ob)).unwrap();
+    (dir, pa, pb)
+}
+
+/// Mandatory scenario 2: the same geometry serialised differently (reversed,
+/// split, rectangles as lines) yields no changes in vector or raster analysis.
+#[test]
+fn equivalent_vector_geometry_has_no_changes() {
+    use plandiff_synth::render::PdfOptions;
+    let pair = generate_pair(&PairSpec::clean(111, 0));
+    let (dir, pa, pb) = write_pdfs("equiv", &pair.original_scene, &pair.original_scene, PdfOptions::default(), PdfOptions { equivalent_rewrite: true, native_text: false });
+    let c = compare_files(&pa, 0, &pb, 0, &ComparisonSettings::default(), &CancelToken::new(), &|_| {}).unwrap();
+    assert!(c.result.analysis.vector, "{:?}", c.result.analysis);
+    assert!(c.result.changes.is_empty(), "{:?}", c.result.changes);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Mandatory scenario 8: numeric dimension changes keep their exact values.
+#[test]
+fn native_text_dimension_values_are_preserved() {
+    use plandiff_synth::render::PdfOptions;
+    // Find a seed whose changes include a dimension edit.
+    let pair = (121..200)
+        .map(|s| generate_pair(&PairSpec::clean(s, 5)))
+        .find(|p| p.truth.iter().any(|t| t.description.starts_with("dimension")))
+        .expect("a pair with a dimension edit");
+    let o = PdfOptions { native_text: true, equivalent_rewrite: false };
+    let (dir, pa, pb) = write_pdfs("text", &pair.original_scene, &pair.revised_scene, o, o);
+    let c = compare_files(&pa, 0, &pb, 0, &ComparisonSettings::default(), &CancelToken::new(), &|_| {}).unwrap();
+    assert!(c.result.analysis.text);
+    let t = pair.truth.iter().find(|t| t.description.starts_with("dimension")).unwrap();
+    let (old, new) = t.description.trim_start_matches("dimension ").split_once(" -> ").unwrap();
+    let rec = c.result.changes.iter().find(|r| r.bounds_revised.intersects(&t.bounds.inflate(6.0))).expect("dimension change reported");
+    assert_eq!(rec.category, ChangeCategory::DimensionAnnotationChanged);
+    let tc = rec.text.as_ref().unwrap();
+    assert_eq!((tc.before.as_deref(), tc.after.as_deref()), (Some(old), Some(new)));
+    assert!(rec.evidence_methods.contains(&plandiff_contracts::DetectionMethod::Text));
+    for t in &pair.truth {
+        assert!(detected(&c, &t.bounds), "missed {}", t.description);
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Single-digit edits in stroked text are below raster significance at
+/// 150 DPI but are exact in vector geometry.
+#[test]
+fn vector_geometry_catches_single_digit_stroke_edits() {
+    use plandiff_synth::render::PdfOptions;
+    // Seed 1006 (dev) contains "dimension 66830 -> 66630", missed by raster alone.
+    let pair = generate_pair(&PairSpec::clean(1006, 5));
+    let t = pair.truth.iter().find(|t| t.description.starts_with("dimension")).expect("dimension edit").clone();
+    let raster_only = {
+        let a = page_from_raster(pair.original.clone(), "a.png", Some(150.0));
+        let b = page_from_raster(pair.revised.clone(), "b.png", Some(150.0));
+        compare_pages(a, b, &ComparisonSettings::default(), &CancelToken::new(), &|_| {}).unwrap()
+    };
+    let (dir, pa, pb) = write_pdfs("stroke", &pair.original_scene, &pair.revised_scene, PdfOptions::default(), PdfOptions::default());
+    let c = compare_files(&pa, 0, &pb, 0, &ComparisonSettings::default(), &CancelToken::new(), &|_| {}).unwrap();
+    assert!(!detected(&raster_only, &t.bounds), "fixture no longer exercises the raster limit");
+    assert!(detected(&c, &t.bounds), "vector analysis missed {}", t.description);
+    let _ = std::fs::remove_dir_all(dir);
+}

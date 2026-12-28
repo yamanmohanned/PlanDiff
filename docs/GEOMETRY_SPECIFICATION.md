@@ -14,7 +14,9 @@
 - **Tolerances.** Comparison tolerance 1.5 px, significance 2.6 px, registration
   inlier 1.5 px at the comparison resolution. Scale them with DPI when changing
   `render_dpi` (pending: automatic scaling).
-- **Vector geometry (M5, planned).** Normalise PDF paths and DXF entities into
-  polylines with tolerance-aware equivalence (reversed direction, split
-  segments, arc tessellation), index with an R-tree, match by Hausdorff distance
-  and orientation, classify added/removed/modified/moved.
+- **Vector geometry (M5).** PDF paths are normalised to straight centreline
+  segments in the comparison pixel frame (curves flattened at 0.1 px). Geometry
+  is compared as centreline point sets (0.5 px sampling, point-to-segment
+  distance via an 8 px uniform grid), which makes it invariant to entity order,
+  direction, splitting and primitive type. DXF and block/instance handling are
+  pending; layers are not yet compared.

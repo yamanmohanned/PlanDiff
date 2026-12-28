@@ -49,7 +49,7 @@ review workflow whose exports are traceable to evidence; local-only processing.
 | FR-8 | Change list, filters, search, keyboard navigation, focus on click | M4/M7 | Done |
 | FR-9 | Review states, comments, reviewer name, history | M8 | In-memory only (persistence pending) |
 | FR-10 | JSON and CSV export from authoritative records | M8 | Done; PDF/XLSX pending |
-| FR-11 | Vector, text and dimension comparison; change fusion | M5 | Not started |
+| FR-11 | Vector, text and dimension comparison; change fusion | M5 | Done for vector PDFs (DXF, OCR pending) |
 | FR-12 | Drawing sets: sheet matching, added/removed/reordered sheets | M5+ | Not started |
 | FR-13 | Project format with autosave, recovery, migrations | M8 | Not started |
 | FR-14 | Licensing (trial/professional/studio), Windows installer | M10 | Not started |

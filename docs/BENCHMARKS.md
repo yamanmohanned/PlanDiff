@@ -5,7 +5,73 @@ All numbers below were measured on 2026-12-28 in a cloud Linux container
 commit that added this file. They are **synthetic** results; real-world
 validation has not been done (see `KNOWN_LIMITATIONS.md`).
 
-## Accuracy: holdout split (reported numbers)
+## M5 (vector, text, fusion): holdout split, reported numbers
+
+Measured 2026-12-28 (evening) on the same container, engine with vector/text
+comparison and fusion. Command:
+`cargo run --release -p plandiff-cli -- eval --split holdout --pairs 20 --threads 4`
+(raw: `tests/benchmarks/2026-12-28-m5-holdout.json`). **Holdout seeds now start
+at 1,000,001** (see `DECISIONS.md`), so these pairs differ from the M4 holdout
+pairs below and the two tables are not directly comparable row by row.
+
+| Scenario | Data | Pairs | Truth | Pred | Precision | Recall | F1 | FP | Moves flagged | Exact text | Median loc. err (px) | Median reg. err (px) | Max reg. err (px) | Reliable | Flagged | Mean time (ms) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| identical (self-compare) | Synthetic | 20 | 0 | 0 | 100.0% | n/a | n/a | 0 | - | - | n/a | 0.00 | 0.00 | 100% | 0% | 875 |
+| clean changes | Synthetic | 20 | 100 | 111 | 100.0% | 99.0% | 99.5% | 0 | 10/11 | - | 4.3 | 0.00 | 0.00 | 100% | 0% | 1540 |
+| DPI 150 vs 200 only | Synthetic | 20 | 0 | 0 | 100.0% | n/a | n/a | 0 | - | - | n/a | 0.18 | 0.26 | 100% | 0% | 2075 |
+| rotation + shift only | Synthetic | 20 | 0 | 0 | 100.0% | n/a | n/a | 0 | - | - | n/a | 0.03 | 0.06 | 100% | 65% | 1501 |
+| line weight x1.4 only | Synthetic | 20 | 0 | 0 | 100.0% | n/a | n/a | 0 | - | - | n/a | 0.00 | 0.00 | 100% | 0% | 1554 |
+| changes + rotation/shift/DPI | Synthetic | 20 | 100 | 106 | 99.1% | 96.0% | 97.5% | 1 | 8/9 | - | 2.2 | 0.08 | 0.14 | 100% | 55% | 2389 |
+| changes + 90 deg turn | Synthetic | 20 | 100 | 109 | 100.0% | 97.0% | 98.5% | 0 | 20/20 | - | 3.4 | 0.00 | 0.00 | 100% | 0% | 1803 |
+| changes + 25% crop | Synthetic | 20 | 89 | 98 | 100.0% | 97.8% | 98.9% | 0 | 12/12 | - | 2.0 | 0.00 | 0.00 | 100% | 100% | 1408 |
+| changes + simulated scan | Degraded | 20 | 100 | 107 | 100.0% | 98.0% | 99.0% | 0 | 16/16 | - | 9.3 | 0.03 | 0.37 | 100% | 100% | 1650 |
+| changes, vector PDF (stroked text) | CleanVectorPdf | 20 | 100 | 106 | 100.0% | 100.0% | 100.0% | 0 | 13/14 | - | 0.6 | 0.00 | 0.00 | 100% | 0% | 2114 |
+| changes, vector PDF (native text) | CleanVectorPdf | 20 | 100 | 106 | 100.0% | 100.0% | 100.0% | 0 | 15/15 | 46/46 | 3.8 | 0.00 | 0.00 | 100% | 0% | 1844 |
+| same geometry, rewritten PDF | CleanVectorPdf | 20 | 0 | 0 | 100.0% | n/a | n/a | 0 | - | - | n/a | 0.00 | 0.00 | 100% | 0% | 1188 |
+| unrelated content | Synthetic | 20 | 0 | 1758 | 0.0% | n/a | n/a | 1758 | - | - | n/a | n/a | n/a | 0% | 100% | 1479 |
+
+- **Vector PDFs:** recall 100% with stroked text and with native text, 0 false
+  changes; every one of the 46 text edits was reported with the exact new value
+  ("Exact text"). The same geometry written differently (reversed, split,
+  rectangles as lines) produced 0 changes on 20 pairs.
+- **Raster-only inputs (PNG pairs, simulated scans):** precision 99.1 to 100%,
+  recall 96.0 to 99.0%. All 12 misses were inspected: every one is a
+  single-digit dimension edit (8 -> 6 or 8 -> 9 in ~2 mm text), the known
+  raster limitation; vector/text analysis removes it for PDFs.
+- Registration is unchanged from M4: worst median error 0.18 px, worst single
+  pair 0.37 px.
+
+Dev split for M5 (`--split dev --pairs 10`, used for tuning; raw:
+`tests/benchmarks/2026-12-28-m5-dev.json`):
+
+| Scenario | Data | Pairs | Truth | Pred | Precision | Recall | F1 | FP | Moves flagged | Exact text | Median loc. err (px) | Median reg. err (px) | Max reg. err (px) | Reliable | Flagged | Mean time (ms) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| identical (self-compare) | Synthetic | 10 | 0 | 0 | 100.0% | n/a | n/a | 0 | - | - | n/a | 0.00 | 0.00 | 100% | 0% | 786 |
+| clean changes | Synthetic | 10 | 50 | 54 | 100.0% | 98.0% | 99.0% | 0 | 7/7 | - | 2.8 | 0.00 | 0.00 | 100% | 0% | 1503 |
+| DPI 150 vs 200 only | Synthetic | 10 | 0 | 0 | 100.0% | n/a | n/a | 0 | - | - | n/a | 0.17 | 0.27 | 100% | 0% | 1991 |
+| rotation + shift only | Synthetic | 10 | 0 | 0 | 100.0% | n/a | n/a | 0 | - | - | n/a | 0.02 | 0.05 | 100% | 80% | 1471 |
+| line weight x1.4 only | Synthetic | 10 | 0 | 0 | 100.0% | n/a | n/a | 0 | - | - | n/a | 0.00 | 0.00 | 100% | 0% | 1579 |
+| changes + rotation/shift/DPI | Synthetic | 10 | 50 | 54 | 100.0% | 100.0% | 100.0% | 0 | 2/4 | - | 1.9 | 0.08 | 0.12 | 100% | 70% | 2362 |
+| changes + 90 deg turn | Synthetic | 10 | 50 | 52 | 100.0% | 92.0% | 95.8% | 0 | 6/7 | - | 3.0 | 0.00 | 0.00 | 100% | 0% | 1780 |
+| changes + 25% crop | Synthetic | 10 | 45 | 50 | 100.0% | 100.0% | 100.0% | 0 | 6/7 | - | 1.0 | 0.00 | 0.00 | 100% | 100% | 1431 |
+| changes + simulated scan | Degraded | 10 | 50 | 57 | 100.0% | 100.0% | 100.0% | 0 | 10/10 | - | 2.7 | 0.03 | 0.07 | 100% | 100% | 1696 |
+| changes, vector PDF (stroked text) | CleanVectorPdf | 10 | 50 | 51 | 100.0% | 100.0% | 100.0% | 0 | 6/7 | - | 0.5 | 0.00 | 0.00 | 100% | 0% | 2216 |
+| changes, vector PDF (native text) | CleanVectorPdf | 10 | 50 | 54 | 100.0% | 100.0% | 100.0% | 0 | 8/9 | 22/22 | 3.8 | 0.00 | 0.00 | 100% | 0% | 1974 |
+| same geometry, rewritten PDF | CleanVectorPdf | 10 | 0 | 0 | 100.0% | n/a | n/a | 0 | - | - | n/a | 0.00 | 0.00 | 100% | 0% | 1186 |
+| unrelated content | Synthetic | 10 | 0 | 959 | 0.0% | n/a | n/a | 959 | - | - | n/a | n/a | n/a | 0% | 100% | 1499 |
+
+Dev sweep of raster significance (not adopted): 2.2 px gave no recall gain;
+2.0 px produced 239 false changes on DPI-only pairs.
+
+A1 vector PDF pair (4967 x 3508 px at 150 DPI, `plandiff synth --seed 30001
+--width 4967 --height 3508`), 3 runs: import 0.25 to 0.27 s, registration
+1.5 to 1.7 s, raster comparison 1.6 to 1.8 s, vector + text + fusion 1.2 to 1.4 s,
+total 4.8 to 5.1 s; peak RSS 866 MB. All 6 truth changes found by both vector
+and raster evidence.
+
+## M4 (raster only): holdout split, seeds 10001+ (superseded)
+
+
 
 Command: `cargo run --release -p plandiff-cli -- eval --split holdout --pairs 20 --threads 4`
 (raw output: `tests/benchmarks/2026-12-28-holdout.json`). Seeds 10001 and up;
@@ -53,7 +119,7 @@ outside the common area, alignment quality).
 "Moves flagged" counts moved walls whose detection includes a Moved (candidate)
 record.
 
-## Accuracy: development split
+## M4 development split
 
 Command: `... eval --split dev --pairs 10` (seeds 1 and up, used for tuning).
 
@@ -72,7 +138,7 @@ Command: `... eval --split dev --pairs 10` (seeds 1 and up, used for tuning).
 | unrelated content | Synthetic | 10 | 0 | 889 | 0.0% | n/a | n/a | 889 | - | n/a | n/a | n/a | 0% | 100% | 2584 |
 
 
-## Performance
+## M4 performance
 
 Mean time per pair in the tables is wall time with 4 pairs running concurrently
 on 4 vCPU (so each pair also competes for the rayon pool); it is not a

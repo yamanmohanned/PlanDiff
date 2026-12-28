@@ -9,6 +9,7 @@ function rec(id: string, category: ChangeRecord["category"], review: ChangeRecor
     method: "raster", confidence: 0.9, uncertainty_notes: id === "c" ? ["near tolerance"] : [], origin: "machine",
     review_history: [], comments: [], measurements: { added_pixels: 1, removed_pixels: 0, mean_separation_px: 3, displacement_px: null },
     related_ids: [], created_at_ms: 0, modified_at_ms: 0,
+    evidence_methods: ["raster"], text: id === "b" ? { before: "6830", after: "6630", numeric: true } : null,
   };
 }
 
@@ -23,6 +24,7 @@ describe("change filtering", () => {
     expect(visibleChanges(list, { ...EMPTY_FILTER, review: "confirmed" }).map((c) => c.id)).toEqual(["b"]);
     expect(visibleChanges(list, { ...EMPTY_FILTER, search: "tolerance" }).map((c) => c.id)).toEqual(["c"]);
     expect(visibleChanges(list, { ...EMPTY_FILTER, search: "candidate" }).map((c) => c.id)).toEqual(["c"]);
+    expect(visibleChanges(list, { ...EMPTY_FILTER, search: "6630" }).map((c) => c.id)).toEqual(["b"]);
   });
   it("steps with wrap-around", () => {
     expect(step(list, null, 1)).toBe("a");

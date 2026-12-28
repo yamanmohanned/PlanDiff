@@ -2,6 +2,52 @@
 
 Resume from here. Keep entries short and evidence-based.
 
+## 2026-12-28 (evening): M5 vector, text, fusion (branch `feature/m5-vector-text-fusion`)
+
+**Base:** `feature/m0-m4-foundation` at bd788f6. Started on Yaman's request
+"Start the next milestone". Same environment and single model as below.
+
+### Implemented
+
+- Native PDF extraction (`document-import/src/pdf_content.rs`): path segments
+  with stroke widths (curves flattened) and glyphs with Unicode text, boxes,
+  size and direction, in the same pixel frame as rendering.
+- `crates/vector-diff`: centreline coverage comparison with an 8 px grid,
+  width-only changes as presentation warnings.
+- `crates/text-diff`: tokenisation, location matching via the registration
+  transform, verbatim strings, numeric detection.
+- `crates/change-fusion`: merges raster/vector/text evidence (text > vector >
+  raster), keeps all sources, carries move links.
+- `raster-diff::build_records` shared by raster and vector analyses.
+- Contracts schema v2 (`evidence_methods`, `text`, `analysis`, vector/text
+  settings; serde defaults keep v1 JSON readable). TS mirror updated.
+- UI: before/after text panel, evidence list, "Analyses" panel, text search.
+- Synthetic PDFs with native Helvetica text and an equivalent-geometry rewrite;
+  new eval scenarios and an "Exact text" metric; holdout seeds moved to
+  1,000,001+ to remove a dev/holdout seed overlap.
+
+### Verified results
+
+| Check | Result |
+|---|---|
+| `cargo test --release --workspace --exclude plandiff-desktop` | 53 passed, 0 failed |
+| `pnpm test` / `pnpm build` | 9 passed / OK |
+| Linux native build + real window (Xvfb) | Dimension change shown with before/after values (`docs/images/workspace-dimension-change-linux.png`) |
+| Holdout (20 pairs per scenario) | Vector PDFs: recall 100%, 0 FP, 46/46 exact text values; rewritten-geometry PDFs: 0 changes; raster-only: recall 96 to 99%, all 12 misses single-digit edits. See `BENCHMARKS.md` |
+| A1 vector PDF | 4.8 to 5.1 s total incl. 1.2 to 1.4 s vector/text/fusion; 866 MB peak |
+
+Not verified: Windows runtime/installation, real-world drawings, DXF, OCR.
+
+### Next actions
+
+1. Check CI on this branch (Linux + Windows build).
+2. M8 persistence: SQLite project file with sources by hash, settings,
+   registration, records and review history; reopen test (scenario 13).
+3. Sheet matching for multi-page sets (scenario 11).
+4. M7: manual alignment and ignore regions in the UI; tiled rendering for A0.
+5. Vector: layers/optional content, colours and dash patterns; DXF import.
+6. Real licensed revision pairs from the owner.
+
 ## 2026-12-28: M0 to M4 first pass (branch `feature/m0-m4-foundation`)
 
 **Starting revision:** empty repository (no commits on `main`).

@@ -12,7 +12,7 @@ pub use geometry::*;
 pub use records::*;
 
 /// Version of the serialized comparison result schema.
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 /// Version of the comparison engine that produced a result.
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");

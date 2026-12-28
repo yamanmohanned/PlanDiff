@@ -26,13 +26,16 @@ What works today:
   manual alignment from control points (CLI).
 - Deterministic raster comparison with tolerance-based differencing, grouping,
   move candidates, coverage-aware reporting and evidence layers.
+- For vector PDFs: native geometry comparison (insensitive to how the PDF was
+  written) and native text comparison with exact before/after values, fused
+  with the raster result into one traceable change list.
 - A Tauri 2 desktop workspace: overlay, side-by-side, swipe, blink, original,
   revised, changes-only and heatmap views; change list, filters, search,
   review states, comments and JSON/CSV export.
 - A CLI for inspection, comparison, synthetic fixtures and benchmarks.
 
-Not built yet: vector and text comparison, drawing-set/sheet matching, project
-files and persistence, PDF/XLSX reports, licensing, Windows installer
+Not built yet: DXF import, OCR for scanned text, drawing-set/sheet matching,
+project files and persistence, PDF/XLSX reports, licensing, Windows installer
 verification. See `docs/KNOWN_LIMITATIONS.md`.
 
 ## Build and run
@@ -66,6 +69,9 @@ pnpm tauri build   # production bundle (Windows: NSIS/MSI)
 | `crates/document-import` | Format sniffing, PDF inspection and rendering, raster decoding, limits |
 | `crates/registration-engine` | Fourier-Mellin coarse search and point-to-line ICP refinement |
 | `crates/raster-diff` | Tolerance-based raster comparison, grouping, move candidates, layers |
+| `crates/vector-diff` | Native PDF geometry comparison (centreline coverage) |
+| `crates/text-diff` | Native PDF text comparison with exact before/after values |
+| `crates/change-fusion` | Merges raster, vector and text evidence into one change list |
 | `crates/application-core` | Pipeline orchestration, cancellation, report export |
 | `crates/synthetic-revisions` | Seeded floor-plan generator with exact ground truth (raster and PDF) |
 | `crates/evaluation` | Benchmark scenarios and metrics |

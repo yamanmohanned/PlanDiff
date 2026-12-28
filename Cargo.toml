@@ -6,6 +6,9 @@ members = [
     "crates/document-import",
     "crates/registration-engine",
     "crates/raster-diff",
+    "crates/text-diff",
+    "crates/vector-diff",
+    "crates/change-fusion",
     "crates/synthetic-revisions",
     "crates/application-core",
     "crates/evaluation",
@@ -41,6 +44,9 @@ plandiff-import = { path = "crates/document-import" }
 plandiff-registration = { path = "crates/registration-engine" }
 plandiff-raster-diff = { path = "crates/raster-diff" }
 plandiff-core = { path = "crates/application-core" }
+plandiff-text-diff = { path = "crates/text-diff" }
+plandiff-vector-diff = { path = "crates/vector-diff" }
+plandiff-fusion = { path = "crates/change-fusion" }
 plandiff-synth = { path = "crates/synthetic-revisions" }
 plandiff-eval = { path = "crates/evaluation" }
 

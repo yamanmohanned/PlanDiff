@@ -1,0 +1,12 @@
+[package]
+name = "plandiff-vector-diff"
+description = "Vector geometry comparison: centreline coverage between revisions with a spatial grid, presentation-property changes."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+plandiff-contracts.workspace = true
+plandiff-image.workspace = true
+plandiff-import.workspace = true
+rayon.workspace = true

@@ -10,6 +10,7 @@ The same rules as `CLAUDE.md` apply to every agent (Claude, Codex or others).
 | Import | `crates/document-import` | Limits, error taxonomy |
 | Registration | `crates/registration-engine` | Transform direction (original -> revised, pixel-index convention) |
 | Raster diff | `crates/raster-diff` | Change record semantics, id derivation |
+| Vector, text, fusion | `crates/vector-diff`, `crates/text-diff`, `crates/change-fusion` | Fusion precedence, merge distance, text normalisation rules |
 | Pipeline and reports | `crates/application-core` | Report columns (`CSV_HEADER`) |
 | Fixtures and metrics | `crates/synthetic-revisions`, `crates/evaluation` | Seed ranges of dev/holdout splits |
 | Desktop | `apps/desktop` | Tauri capabilities and CSP (security review required) |

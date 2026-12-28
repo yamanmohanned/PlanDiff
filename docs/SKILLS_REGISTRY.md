@@ -7,6 +7,7 @@
 | drawing-revision-review | `.claude/skills/drawing-revision-review/SKILL.md` | 0.1 | Proprietary | Active | Shaped fixtures (presentation vs design edits) and the "unrelated sheet" warning; eval shows 0 FP on presentation-only scenarios |
 | drawing-registration | `.claude/skills/drawing-registration/SKILL.md` | 0.1 | Proprietary | Active | Captures the point-to-line ICP and pixel-index fixes that took quarter-turn reliability from 67% to 100% (dev) |
 | raster-change-detection | `.claude/skills/raster-change-detection/SKILL.md` | 0.1 | Proprietary | Active | Captures tolerance/significance tuning; mandatory scenario tests pass |
+| vector-text-comparison | `.claude/skills/vector-text-comparison/SKILL.md` | 0.1 | Proprietary | Active | Captures the coincident-segment width rule and painting-order lesson that took the rewritten-PDF scenario from 45 false changes to 0 (dev) |
 | tauri-desktop-security | `.claude/skills/tauri-desktop-security/SKILL.md` | 0.1 | Proprietary | Active | Capabilities limited to core + open/save dialogs; CSP; atomic export |
 
 ## Environment inventory (inspected, not installed into the repo)

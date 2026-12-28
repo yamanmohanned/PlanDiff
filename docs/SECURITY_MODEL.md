@@ -15,6 +15,11 @@ Engineering drawings can be confidential. PlanDiff is local-first.
   512 MB file size, 2000 pages, 160 MP raster, 32000 px per side, PDF render size
   within 65535 px. Decoders run behind `catch_unwind`; damaged files return
   `Malformed`. Tests cover truncated PNG and garbage PDF.
+- **Native content extraction.** Geometry and text are read through hayro's
+  interpreter with a custom device that only records path segments and glyph
+  positions (capped at 4 million segments). Extracted text is compared as data
+  and shown verbatim in the UI as plain text (React escapes it; it is never
+  interpreted as markup or instructions).
 - **No active content.** PDFs are only rasterised by hayro (pure Rust,
   `forbid(unsafe_code)`); JavaScript, actions, links, forms and embedded files
   are never executed or extracted. Encrypted PDFs are rejected.

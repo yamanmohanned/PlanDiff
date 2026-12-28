@@ -19,6 +19,7 @@ export function visibleChanges(changes: ChangeRecord[], f: ChangeFilter): Change
     const hay = [
       c.id, CATEGORY_LABEL[c.category], REVIEW_LABEL[c.review_status],
       ...c.uncertainty_notes, ...c.comments.map((m) => `${m.author} ${m.text}`),
+      c.text?.before ?? "", c.text?.after ?? "",
     ].join(" ").toLowerCase();
     return hay.includes(q);
   });

@@ -1,6 +1,8 @@
-//! Evaluation harness. Splits are seed ranges: development seeds start at 1,
-//! holdout seeds at 10_001. Every variant of a drawing is derived from its own
-//! seed, so related variants never cross splits.
+//! Evaluation harness. Splits are seed ranges: development seeds are
+//! 1..1_000_000, holdout seeds start at 1_000_001. Every variant of a drawing
+//! is derived from its own seed, so related variants never cross splits.
+//! (Until 2026-12-28 holdout started at 10_001, which overlapped the dev seeds
+//! of the last dev scenario; see docs/DECISIONS.md.)
 
 use plandiff_contracts::{ChangeCategory, ChangeRecord, ComparisonSettings, Point, RegistrationQuality, SimilarityTransform};
 use plandiff_core::{compare_files, compare_pages, page_from_raster, CancelToken};
@@ -19,7 +21,7 @@ impl Split {
     pub fn base_seed(self) -> u64 {
         match self {
             Split::Dev => 1,
-            Split::Holdout => 10_001,
+            Split::Holdout => 1_000_001,
         }
     }
 }
@@ -43,11 +45,13 @@ pub enum Scenario {
     PartialOverlap,
     DegradedScan,
     VectorPdf,
+    VectorPdfNativeText,
+    VectorEquivalentRewrite,
     Unrelated,
 }
 
 impl Scenario {
-    pub const ALL: [Scenario; 11] = [
+    pub const ALL: [Scenario; 13] = [
         Scenario::Identical,
         Scenario::CleanChanges,
         Scenario::DpiOnly,
@@ -58,11 +62,13 @@ impl Scenario {
         Scenario::PartialOverlap,
         Scenario::DegradedScan,
         Scenario::VectorPdf,
+        Scenario::VectorPdfNativeText,
+        Scenario::VectorEquivalentRewrite,
         Scenario::Unrelated,
     ];
     pub fn data(self) -> Data {
         match self {
-            Scenario::VectorPdf => Data::CleanVectorPdf,
+            Scenario::VectorPdf | Scenario::VectorPdfNativeText | Scenario::VectorEquivalentRewrite => Data::CleanVectorPdf,
             Scenario::DegradedScan => Data::Degraded,
             _ => Data::Synthetic,
         }
@@ -78,7 +84,9 @@ impl Scenario {
             Scenario::QuarterTurnChanges => "changes + 90 deg turn",
             Scenario::PartialOverlap => "changes + 25% crop",
             Scenario::DegradedScan => "changes + simulated scan",
-            Scenario::VectorPdf => "changes, vector PDF import",
+            Scenario::VectorPdf => "changes, vector PDF (stroked text)",
+            Scenario::VectorPdfNativeText => "changes, vector PDF (native text)",
+            Scenario::VectorEquivalentRewrite => "same geometry, rewritten PDF",
             Scenario::Unrelated => "unrelated content",
         }
     }
@@ -87,7 +95,12 @@ impl Scenario {
         let jitter = |k: u64| ((seed.wrapping_mul(2654435761).wrapping_add(k * 97)) % 1000) as f64 / 1000.0;
         let p = Presentation { scale: 1.0, stroke_scale: 1.0, ..Default::default() };
         match self {
-            Scenario::Identical | Scenario::DpiOnly | Scenario::RotateTranslateOnly | Scenario::LineWeightOnly | Scenario::Unrelated => s.changes = 0,
+            Scenario::Identical
+            | Scenario::DpiOnly
+            | Scenario::RotateTranslateOnly
+            | Scenario::LineWeightOnly
+            | Scenario::Unrelated
+            | Scenario::VectorEquivalentRewrite => s.changes = 0,
             _ => {}
         }
         s.presentation = match self {
@@ -135,6 +148,30 @@ pub struct PairOutcome {
     pub authoritative: bool,
     pub has_warning: bool,
     pub runtime_ms: f64,
+    /// Text truth changes and how many were reported with the exact new text.
+    pub text_truth: usize,
+    pub text_exact: usize,
+    pub vector_ran: bool,
+    pub text_ran: bool,
+}
+
+/// A text truth change counts as exact when a record at its location carries
+/// every word of the new text in `text.after`.
+pub fn exact_text(pred: &[ChangeRecord], truth: &[TruthChange], slack: f64) -> (usize, usize) {
+    let mut n = 0;
+    let mut ok = 0;
+    for t in truth.iter().filter(|t| t.kind == TruthKind::TextChanged) {
+        n += 1;
+        let Some((_, new)) = t.description.split_once(" -> ") else { continue };
+        let tb = t.bounds.inflate(slack);
+        if pred.iter().any(|p| {
+            p.bounds_revised.intersects(&tb)
+                && p.text.as_ref().and_then(|x| x.after.as_ref()).is_some_and(|after| new.split_whitespace().all(|w| after.contains(w)))
+        }) {
+            ok += 1;
+        }
+    }
+    (n, ok)
 }
 
 pub fn match_changes(pred: &[ChangeRecord], truth: &[TruthChange], slack: f64) -> (usize, usize, Vec<f64>, usize) {
@@ -197,15 +234,26 @@ pub fn run_pair(scenario: Scenario, seed: u64, settings: &ComparisonSettings) ->
             let b = page_from_raster(unrelated_raster(pair.original.w, pair.original.h, seed), "b.png", None);
             (compare_pages(a, b, settings, &cancel, &|_| {}).unwrap(), vec![], SimilarityTransform::IDENTITY)
         }
-        Scenario::VectorPdf => {
+        Scenario::VectorPdf | Scenario::VectorPdfNativeText | Scenario::VectorEquivalentRewrite => {
             let dir = std::env::temp_dir().join(format!("plandiff-eval-{}-{seed}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
             let (pa, pb) = (dir.join("a.pdf"), dir.join("b.pdf"));
-            std::fs::write(&pa, render::to_pdf(&pair.original_scene, UNITS_DPI)).unwrap();
-            std::fs::write(&pb, render::to_pdf(&pair.revised_scene, UNITS_DPI)).unwrap();
+            let native_text = scenario == Scenario::VectorPdfNativeText;
+            let opts = render::PdfOptions { native_text, equivalent_rewrite: false };
+            std::fs::write(&pa, render::to_pdf_with(&pair.original_scene, UNITS_DPI, opts)).unwrap();
+            if scenario == Scenario::VectorEquivalentRewrite {
+                let rw = render::PdfOptions { native_text: false, equivalent_rewrite: true };
+                std::fs::write(&pb, render::to_pdf_with(&pair.original_scene, UNITS_DPI, rw)).unwrap();
+            } else {
+                std::fs::write(&pb, render::to_pdf_with(&pair.revised_scene, UNITS_DPI, opts)).unwrap();
+            }
             let c = compare_files(&pa, 0, &pb, 0, settings, &cancel, &|_| {}).unwrap();
             let _ = std::fs::remove_dir_all(&dir);
-            (c, pair.truth.clone(), pair.truth_transform)
+            if scenario == Scenario::VectorEquivalentRewrite {
+                (c, vec![], SimilarityTransform::IDENTITY)
+            } else {
+                (c, pair.truth.clone(), pair.truth_transform)
+            }
         }
         _ => {
             let a = page_from_raster(pair.original.clone(), "a.png", Some(150.0));
@@ -216,6 +264,7 @@ pub fn run_pair(scenario: Scenario, seed: u64, settings: &ComparisonSettings) ->
     let runtime_ms = start.elapsed().as_secs_f64() * 1000.0;
     let r = &comparison.result;
     let (detected, true_pred, loc, moves_flagged) = match_changes(&r.changes, &truth, 6.0);
+    let (text_truth, text_exact) = exact_text(&r.changes, &truth, 6.0);
     let (reg_med, reg_max) = if scenario == Scenario::Unrelated {
         (f64::NAN, f64::NAN)
     } else {
@@ -238,6 +287,10 @@ pub fn run_pair(scenario: Scenario, seed: u64, settings: &ComparisonSettings) ->
         authoritative: r.authoritative,
         has_warning: !r.warnings.is_empty(),
         runtime_ms,
+        text_truth,
+        text_exact,
+        vector_ran: r.analysis.vector,
+        text_ran: r.analysis.text,
     }
 }
 
@@ -254,6 +307,7 @@ pub struct Summary {
     pub f1: f64,
     pub false_positives: usize,
     pub moves_flagged: String,
+    pub exact_text: String,
     pub median_localization_px: f64,
     pub median_registration_error_px: f64,
     pub max_registration_error_px: f64,
@@ -300,6 +354,11 @@ pub fn summarize(outcomes: &[PairOutcome]) -> Vec<Summary> {
                 f1,
                 false_positives: pred - tp,
                 moves_flagged: if mt == 0 { "-".into() } else { format!("{mf}/{mt}") },
+                exact_text: {
+                    let tt: usize = o.iter().map(|x| x.text_truth).sum();
+                    let te: usize = o.iter().map(|x| x.text_exact).sum();
+                    if o.iter().any(|x| x.text_ran) && tt > 0 { format!("{te}/{tt}") } else { "-".into() }
+                },
                 median_localization_px: median(o.iter().flat_map(|x| x.localization_errors.clone()).collect()),
                 median_registration_error_px: median(o.iter().map(|x| x.registration_error_median).collect()),
                 max_registration_error_px: o.iter().map(|x| x.registration_error_max).filter(|v| v.is_finite()).fold(f64::NAN, f64::max),
@@ -312,8 +371,15 @@ pub fn summarize(outcomes: &[PairOutcome]) -> Vec<Summary> {
 }
 
 pub fn run_suite(split: Split, pairs_per_scenario: usize, threads: usize, settings: &ComparisonSettings) -> Vec<PairOutcome> {
+    run_suite_filtered(split, pairs_per_scenario, threads, settings, None)
+}
+
+pub fn run_suite_filtered(split: Split, pairs_per_scenario: usize, threads: usize, settings: &ComparisonSettings, only: Option<&str>) -> Vec<PairOutcome> {
     let mut jobs = Vec::new();
     for (si, s) in Scenario::ALL.iter().enumerate() {
+        if only.is_some_and(|o| !s.name().contains(o)) {
+            continue;
+        }
         for k in 0..pairs_per_scenario {
             // Each (scenario, k) gets its own drawing seed inside the split's range.
             jobs.push((*s, split.base_seed() + (si * 1000 + k) as u64));
@@ -341,10 +407,10 @@ fn f(v: f64, d: usize) -> String {
 }
 
 pub fn markdown(summaries: &[Summary]) -> String {
-    let mut s = String::from("| Scenario | Data | Pairs | Truth | Pred | Precision | Recall | F1 | FP | Moves flagged | Median loc. err (px) | Median reg. err (px) | Max reg. err (px) | Reliable | Flagged | Mean time (ms) |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+    let mut s = String::from("| Scenario | Data | Pairs | Truth | Pred | Precision | Recall | F1 | FP | Moves flagged | Exact text | Median loc. err (px) | Median reg. err (px) | Max reg. err (px) | Reliable | Flagged | Mean time (ms) |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
     for x in summaries {
         s.push_str(&format!(
-            "| {} | {:?} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {:.0}% | {:.0}% | {:.0} |\n",
+            "| {} | {:?} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {:.0}% | {:.0}% | {:.0} |\n",
             x.name,
             x.data,
             x.pairs,
@@ -355,6 +421,7 @@ pub fn markdown(summaries: &[Summary]) -> String {
             if x.f1.is_nan() { "n/a".into() } else { f(x.f1 * 100.0, 1) + "%" },
             x.false_positives,
             x.moves_flagged,
+            x.exact_text,
             f(x.median_localization_px, 1),
             f(x.median_registration_error_px, 2),
             f(x.max_registration_error_px, 2),

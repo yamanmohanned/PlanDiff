@@ -1,0 +1,10 @@
+[package]
+name = "plandiff-text-diff"
+description = "Native text comparison: tokenisation of positioned glyphs, location-aware matching, numeric annotation detection."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+plandiff-contracts.workspace = true
+plandiff-import.workspace = true

@@ -1,6 +1,6 @@
 // TypeScript mirror of `crates/contracts` (serde field names are snake_case).
 // Keep in sync with SCHEMA_VERSION in Rust.
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export interface Rect { x0: number; y0: number; x1: number; y1: number }
 export interface Point { x: number; y: number }
@@ -23,6 +23,7 @@ export interface ComparisonSettings {
   render_dpi: number; tolerance_px: number; significance_px: number; group_distance_px: number;
   min_region_pixels: number; ink_contrast: number; denoise: boolean; ignore_regions: Rect[];
   manual_transform: SimilarityTransform | null;
+  vector_compare: boolean; vector_tolerance_px: number; text_compare: boolean;
 }
 
 export interface RegistrationReport {
@@ -43,6 +44,16 @@ export interface ChangeRecord {
   comments: ReviewComment[];
   measurements: { added_pixels: number; removed_pixels: number; mean_separation_px: number; displacement_px: Point | null };
   related_ids: string[]; created_at_ms: number; modified_at_ms: number;
+  evidence_methods: ("raster" | "vector" | "text" | "manual")[];
+  text: TextChange | null;
+}
+
+export interface TextChange { before: string | null; after: string | null; numeric: boolean }
+
+export interface AnalysisSummary {
+  raster: boolean; vector: boolean; text: boolean;
+  original_segments: number; revised_segments: number; original_glyphs: number; revised_glyphs: number;
+  notes: string[];
 }
 
 export interface ComparisonResult {
@@ -51,8 +62,9 @@ export interface ComparisonResult {
   registration: RegistrationReport;
   coverage: { common_fraction: number; revised_ink_outside_coverage: number; original_ink_outside_coverage: number; ignored_pixels: number; suppressed_sliver_regions: number };
   changes: ChangeRecord[]; authoritative: boolean; warnings: string[];
-  timings: { import_ms: number; registration_ms: number; diff_ms: number; total_ms: number };
+  timings: { import_ms: number; registration_ms: number; diff_ms: number; vector_text_ms: number; total_ms: number };
   created_at_ms: number;
+  analysis: AnalysisSummary;
 }
 
 export interface PageInfo {

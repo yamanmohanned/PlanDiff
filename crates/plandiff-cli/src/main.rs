@@ -56,6 +56,12 @@ enum Cmd {
         threads: usize,
         #[arg(long)]
         json: Option<PathBuf>,
+        /// Override the significance distance (px) for tuning on the dev split.
+        #[arg(long)]
+        significance: Option<f64>,
+        /// Only run scenarios whose name contains this text.
+        #[arg(long)]
+        only: Option<String>,
     },
 }
 
@@ -143,13 +149,17 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             std::fs::write(out.join("truth.json"), serde_json::to_string_pretty(&pair.truth)?)?;
             println!("wrote {} ground-truth changes to {}", pair.truth.len(), out.display());
         }
-        Cmd::Eval { split, pairs, threads, json } => {
+        Cmd::Eval { split, pairs, threads, json, significance, only } => {
             let split = match split.as_str() {
                 "dev" => plandiff_eval::Split::Dev,
                 "holdout" => plandiff_eval::Split::Holdout,
                 other => return Err(format!("unknown split {other}").into()),
             };
-            let outcomes = plandiff_eval::run_suite(split, pairs, threads, &ComparisonSettings::default());
+            let mut settings = ComparisonSettings::default();
+            if let Some(v) = significance {
+                settings.significance_px = v;
+            }
+            let outcomes = plandiff_eval::run_suite_filtered(split, pairs, threads, &settings, only.as_deref());
             let summary = plandiff_eval::summarize(&outcomes);
             println!("{}", plandiff_eval::markdown(&summary));
             if let Some(p) = json {

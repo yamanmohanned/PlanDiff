@@ -5,9 +5,11 @@
 - **Synthetic evaluation only.** All accuracy numbers come from generated
   drawings. No real-world revision pairs have been evaluated yet; synthetic
   performance is not evidence of commercial readiness.
-- **Small glyph edits.** At 150 DPI, single-character changes whose strokes stay
-  within ~2.6 px of the old glyph (e.g. 8 -> 6 or 8 -> 9 in ~2 mm text) can be
-  missed. Text comparison (M5) or a higher `render_dpi` is the remedy.
+- **Small glyph edits in raster-only inputs.** At 150 DPI, single-character
+  changes whose strokes stay within ~2.6 px of the old glyph (e.g. 8 -> 6 or
+  8 -> 9 in ~2 mm text) can be missed when both inputs are images or scans. For
+  vector PDFs, vector and text comparison catch them (100% on the M5 holdout).
+  No OCR exists yet for scanned text.
 - **Text split across records.** A renamed label whose changed letters are more
   than 14 px apart can appear as two records.
 - **Move detection is a candidate only**, based on shape agreement; moves next
@@ -24,8 +26,16 @@
 - DXF, SVG, DWG and IFC are not supported yet (DWG/IFC are future work pending
   licensing review). Multi-page PDFs are compared page by page; drawing-set and
   sheet matching are not implemented.
-- Vector and native-text comparison are not implemented; vector PDFs are
-  rasterised.
+- Vector comparison does not yet compare layers (optional content), colours or
+  dash patterns, and treats paper-coloured masking fills as geometry (they
+  match when both revisions have them). Blocks/instances are flattened.
+- Text comparison needs native text with Unicode mappings on both sides. Text
+  converted to outlines on one side falls back to vector/raster evidence.
+  Tokens are words; a phrase edit appears as one record listing the changed
+  words. Text inside rotated sheets is supported via the registration
+  transform; vertical writing mode is untested.
+- Vector-only records ("found in native geometry only") can flag sub-pixel
+  edits that are invisible at 150 DPI; reviewers may dismiss them.
 
 ## Workflow
 

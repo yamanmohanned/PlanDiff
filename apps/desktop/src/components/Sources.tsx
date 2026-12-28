@@ -73,6 +73,17 @@ export function SourcesPanel() {
             <dt>Resolution</dt><dd>{result.revised.dpi ? `${result.revised.dpi.toFixed(0)} DPI` : "unknown"}</dd>
             <dt>Time</dt><dd>{(result.timings.total_ms / 1000).toFixed(2)} s</dd>
           </dl>
+        </section>
+      )}
+      {result && (
+        <section>
+          <h3>Analyses</h3>
+          <ul className="analyses">
+            <li className="on">Rendered image</li>
+            <li className={result.analysis?.vector ? "on" : "off"}>Vector geometry{result.analysis?.vector ? ` · ${result.analysis.revised_segments.toLocaleString()} segments` : ""}</li>
+            <li className={result.analysis?.text ? "on" : "off"}>PDF text{result.analysis?.text ? ` · ${result.analysis.revised_glyphs.toLocaleString()} glyphs` : ""}</li>
+          </ul>
+          {result.analysis?.notes.length > 0 && <ul className="notes muted">{result.analysis.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
           {result.warnings.length > 0 && (
             <ul className="warnings">{result.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
           )}

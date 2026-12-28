@@ -7,7 +7,7 @@
 | M2 | Import, page extraction, normalisation | PDF/PNG/JPEG/TIFF import; limits; malformed files fail safely (tests) | Done (DXF/SVG pending) |
 | M3 | Registration + manual alignment | Median registration error <= 1.5 px on clean fixtures; quarter turns; unreliable pairs flagged | Done in engine; manual alignment UI pending |
 | M4 | Raster comparison + first end-to-end workflow | Precision and recall >= 95% on clean holdout fixtures; zero false changes on presentation-only fixtures; usable desktop flow | See `BENCHMARKS.md` |
-| M5 | Vector, text, change fusion | Vector-equivalent geometry yields no changes; numeric dimension changes preserved | Next |
+| M5 | Vector, text, change fusion | Vector-equivalent geometry yields no changes; numeric dimension changes preserved | Done for PDF (DXF, layers, OCR pending) |
 | M6 | Optional semantic classification | Only if it beats rules on holdout | Not started |
 | M7 | Workspace polish (magnifier, measurement, layers, manual registration UI) | Visual review of real windows | Not started |
 | M8 | Review workflow persistence, revision history, PDF/XLSX reports | Review decisions survive reopen; report validation tests | Partly (in-memory review, JSON/CSV) |

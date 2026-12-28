@@ -48,7 +48,7 @@ export function ChangeList() {
             <span className="row-main">
               <span className="row-title">{i + 1}. {CATEGORY_LABEL[c.category]}</span>
               <span className="row-sub">
-                {Math.round(c.bounds_revised.x0)}, {Math.round(c.bounds_revised.y0)} · {c.measurements.added_pixels + c.measurements.removed_pixels} px
+                {c.text ? `${c.text.before ?? "∅"} → ${c.text.after ?? "∅"}` : `${Math.round(c.bounds_revised.x0)}, ${Math.round(c.bounds_revised.y0)} · ${c.measurements.added_pixels + c.measurements.removed_pixels} px`}
                 {c.uncertainty_notes.length > 0 && " · review note"}
               </span>
             </span>

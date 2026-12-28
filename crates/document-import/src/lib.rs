@@ -7,6 +7,7 @@
 //! * PDF content is only rasterized: scripts, actions, links and embedded files are ignored.
 
 mod pdf;
+mod pdf_content;
 mod raster;
 
 use plandiff_contracts::{sha256_hex, PageContentKind, SourceFormat, SourceRef};
@@ -15,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 pub use pdf::{inspect_pdf, PdfPageInfo};
+pub use pdf_content::{extract_page_content, PageContent, Segment, TextGlyph};
 
 /// Hard limits applied before any decoding work.
 #[derive(Debug, Clone, Copy)]
@@ -157,6 +159,12 @@ pub fn inspect_bytes(bytes: &[u8], file_name: &str, limits: &ImportLimits) -> Re
 
 /// Import one page as a greyscale raster at `dpi` (vector sources) or at its
 /// native resolution resampled to `dpi` when the raster declares its DPI.
+/// Read a file with the import size limit (used when native content is extracted
+/// after rasterization).
+pub fn read_source(path: &Path, limits: &ImportLimits) -> Result<Vec<u8>, ImportError> {
+    read_bounded(path, limits)
+}
+
 pub fn import_page(path: &Path, page_index: u32, dpi: f64, limits: &ImportLimits) -> Result<ImportedPage, ImportError> {
     let bytes = read_bounded(path, limits)?;
     import_page_bytes(&bytes, &file_name_of(path), page_index, dpi, limits)
@@ -210,6 +218,40 @@ pub fn import_page_bytes(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn extracts_native_text_and_lines() {
+        let content = "2 w 100 600 m 200 600 l S BT /F1 12 Tf 100 700 Td (L-1.50) Tj ET";
+        let objs = [
+            "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>".to_string(),
+            format!("<< /Length {} >>\nstream\n{}\nendstream", content.len() + 1, content),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_string(),
+        ];
+        let mut pdf = b"%PDF-1.7\n".to_vec();
+        let mut offs = vec![];
+        for (i, o) in objs.iter().enumerate() {
+            offs.push(pdf.len());
+            pdf.extend(format!("{} 0 obj\n{}\nendobj\n", i + 1, o).as_bytes());
+        }
+        let x = pdf.len();
+        pdf.extend(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
+        for o in offs {
+            pdf.extend(format!("{o:010} 00000 n \n").as_bytes());
+        }
+        pdf.extend(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{}\n%%EOF\n", objs.len() + 1, x).as_bytes());
+        let c = extract_page_content(&pdf, 0, 144.0, &ImportLimits::default()).unwrap();
+        let text: String = c.glyphs.iter().map(|g| g.text.as_str()).collect();
+        assert_eq!(text, "L-1.50");
+        let s = c.segments[0];
+        // 144 DPI = 2 px per point; y flipped (792 - 600) * 2 = 384.
+        assert!((s.a.x - 200.0).abs() < 1e-6 && (s.a.y - 384.0).abs() < 1e-6 && (s.b.x - 400.0).abs() < 1e-6);
+        assert!((s.width - 4.0).abs() < 1e-4);
+        let g = &c.glyphs[0];
+        assert!(g.bbox.y0 < 2.0 * (792.0 - 700.0) && g.bbox.y1 > 2.0 * (792.0 - 700.0) - 1.0, "{g:?}");
+        assert!((g.size - 24.0).abs() < 1e-6);
+    }
 
     #[test]
     fn rejects_unknown_bytes() {

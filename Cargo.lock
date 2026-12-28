@@ -2818,11 +2818,14 @@ version = "0.1.0"
 dependencies = [
  "image",
  "plandiff-contracts",
+ "plandiff-fusion",
  "plandiff-image",
  "plandiff-import",
  "plandiff-raster-diff",
  "plandiff-registration",
  "plandiff-synth",
+ "plandiff-text-diff",
+ "plandiff-vector-diff",
  "serde",
  "serde_json",
  "thiserror 2.0.27",
@@ -2853,6 +2856,15 @@ dependencies = [
  "plandiff-synth",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "plandiff-fusion"
+version = "0.1.0"
+dependencies = [
+ "plandiff-contracts",
+ "plandiff-raster-diff",
+ "plandiff-text-diff",
 ]
 
 [[package]]
@@ -2906,6 +2918,24 @@ dependencies = [
  "rand_chacha",
  "serde",
  "tiny-skia",
+]
+
+[[package]]
+name = "plandiff-text-diff"
+version = "0.1.0"
+dependencies = [
+ "plandiff-contracts",
+ "plandiff-import",
+]
+
+[[package]]
+name = "plandiff-vector-diff"
+version = "0.1.0"
+dependencies = [
+ "plandiff-contracts",
+ "plandiff-image",
+ "plandiff-import",
+ "rayon",
 ]
 
 [[package]]

@@ -1,4 +1,4 @@
-# Comparison specification (raster baseline)
+# Comparison specification
 
 Implementation: `crates/raster-diff`. Settings: `ComparisonSettings` in
 `crates/contracts`. All distances are in pixels of the comparison raster
@@ -58,3 +58,62 @@ Original raster A, revised raster B, registration transform T (A -> B), settings
 Aligned original, revised, overlay (common grey, added green, removed red,
 uncompared area tinted), changes-only (transparent background), heatmap
 (separation-coded). Raw candidate masks are kept alongside filtered masks.
+
+## Vector comparison (M5)
+
+Implementation: `crates/vector-diff`; geometry from
+`plandiff_import::extract_page_content` (hayro interpreter, no rendering).
+
+1. Runs when both sources are PDFs with vector geometry (`vector_compare`).
+   Stroked paths become centreline segments with stroke width; filled paths
+   become their boundary edges. Curves are flattened at 0.1 px. Glyphs are not
+   geometry (they go to text comparison).
+2. Original segments are mapped with the registration transform.
+3. Every segment is sampled every 0.5 px. A sample is unchanged when a segment
+   of the other revision passes within `vector_tolerance_px` (0.6 px at 150 DPI,
+   about 0.1 mm on paper). Lookup uses an 8 px uniform grid.
+4. Uncovered samples inside common coverage become added/removed pixels with
+   their exact centreline separation, then go through the same grouping and
+   classification as raster (`raster_diff::build_records`) with minimum region
+   3 px of centreline and significance max(1.6 x tolerance, 1.0 px).
+5. Stroke-width differences on unchanged geometry (every coincident segment
+   differs by > max(0.25 px, 20%)) are presentation-only: reported as a sheet
+   warning when they span >= 40 px, never as changes. Width differences within
+   12 px of a real change are ignored (junction artefacts).
+
+Equivalence guarantees (tested): entity order, reversed directions, split
+segments, rectangles drawn as four lines and reversed arcs produce no changes.
+
+## Text comparison (M5)
+
+Implementation: `crates/text-diff`.
+
+1. Runs when both PDFs carry native text with Unicode mappings
+   (`text_compare`). If only one side has text (text converted to outlines),
+   text comparison is skipped with a note; raster and vector still see it.
+2. Glyphs are grouped into tokens: same show-text run or a gap below 1.2 em,
+   same baseline (within 0.3 em), same direction and size. Spaces end tokens.
+3. Original tokens are mapped with the registration transform. Identical text
+   within half an em is unchanged; different text overlapping by > 30% (and of
+   similar size) is a change; the rest is added or removed text.
+4. Strings are kept verbatim. Only whitespace runs are collapsed for
+   comparison; decimal points, signs, separators, units and symbols are
+   meaningful (`-0.150` vs `0.150`, `2.50` vs `250`, `3.5` vs `3,5` all differ;
+   tested).
+5. A token is numeric when it has digits and only sign, decimal, separator,
+   fraction, feet/inch and unit characters. Numeric changes become
+   `DimensionAnnotationChanged` with a note that the written value is not
+   checked against the drawn geometry.
+
+## Change fusion (M5)
+
+Implementation: `crates/change-fusion`.
+
+Raster records, vector records and text differences whose boxes come within
+6 px of each other are merged into one record (union-find). Category and
+primary method follow the most exact evidence: text, then vector, then raster;
+conflicting geometry categories become `Modified`. `evidence_methods` lists
+every analysis that saw the change; `text` keeps before/after strings.
+Confidence is the best item's, +0.05 when two or more analyses agree, x0.7 with
+a note when only the rendered image shows a change on a page where vector or
+text analysis ran. Move links are carried over to the merged records.

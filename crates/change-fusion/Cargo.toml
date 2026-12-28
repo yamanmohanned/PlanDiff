@@ -1,0 +1,11 @@
+[package]
+name = "plandiff-fusion"
+description = "Change fusion: merges raster, vector and text evidence into one authoritative change list."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+plandiff-contracts.workspace = true
+plandiff-raster-diff.workspace = true
+plandiff-text-diff.workspace = true
