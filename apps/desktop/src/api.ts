@@ -1,4 +1,7 @@
-import type { ChangeRecord, ComparisonResult, ComparisonSettings, DocumentInfo, ReviewStatus } from "./contracts";
+import type {
+  ChangeRecord, ComparisonResult, ComparisonSettings, DocumentInfo, EvidenceCheck, OpenedProject, ProjectInfo, RecoveryEntry,
+  ReportSettings, ReviewStatus,
+} from "./contracts";
 
 export type LayerName = "original" | "revised" | "overlay" | "changes" | "heatmap";
 
@@ -27,6 +30,18 @@ export const api = {
     invoke<ChangeRecord>("set_review", { update }),
   exportReport: (comparisonId: string, path: string, format: "json" | "csv") =>
     invoke<void>("export_report", { comparisonId, path, format }),
+  projectInfo: () => invoke<ProjectInfo>("project_info"),
+  newProject: () => invoke<ProjectInfo>("new_project"),
+  editProject: (edit: { name?: string; report?: ReportSettings; removeComparison?: string }) => invoke<ProjectInfo>("edit_project", { edit }),
+  saveProject: (path: string | null) => invoke<ProjectInfo>("save_project", { path }),
+  openProject: (path: string) => invoke<OpenedProject>("open_project", { path }),
+  loadEvidence: (jobId: string, comparisonId: string) => invoke<EvidenceCheck>("load_evidence", { jobId, comparisonId }),
+  autosave: () => invoke<boolean>("autosave"),
+  listRecovery: () => invoke<RecoveryEntry[]>("list_recovery"),
+  restoreRecovery: (projectId: string) => invoke<OpenedProject>("restore_recovery", { projectId }),
+  discardRecovery: (projectId: string) => invoke<void>("discard_recovery", { projectId }),
+  discardUnsaved: () => invoke<void>("discard_unsaved"),
+  quit: () => invoke<void>("quit"),
 };
 
 export async function pickFile(title: string): Promise<string | null> {
@@ -43,4 +58,15 @@ export async function pickFile(title: string): Promise<string | null> {
 export async function pickSavePath(defaultName: string, ext: "json" | "csv"): Promise<string | null> {
   const { save } = await import("@tauri-apps/plugin-dialog");
   return save({ defaultPath: defaultName, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
+}
+
+export async function pickProjectToOpen(): Promise<string | null> {
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const r = await open({ title: "Open project", multiple: false, directory: false, filters: [{ name: "PlanDiff project", extensions: ["plandiff"] }] });
+  return typeof r === "string" ? r : null;
+}
+
+export async function pickProjectSavePath(defaultName: string): Promise<string | null> {
+  const { save } = await import("@tauri-apps/plugin-dialog");
+  return save({ title: "Save project", defaultPath: defaultName, filters: [{ name: "PlanDiff project", extensions: ["plandiff"] }] });
 }

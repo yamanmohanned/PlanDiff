@@ -68,7 +68,7 @@ impl Collector {
         let path = t * path.clone();
         let mut start = KPoint::ZERO;
         let mut last = KPoint::ZERO;
-        let mut push = |a: KPoint, b: KPoint, out: &mut PageContent| {
+        let push = |a: KPoint, b: KPoint, out: &mut PageContent| {
             if out.segments.len() >= MAX_SEGMENTS {
                 out.truncated = true;
                 return;

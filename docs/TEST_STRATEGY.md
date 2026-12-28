@@ -6,6 +6,8 @@
 |---|---|---|
 | Rust unit + property tests | each crate (`proptest` for the distance transform) | `cargo test --release --workspace --exclude plandiff-desktop` |
 | Pipeline scenario tests | `crates/application-core/src/tests.rs` | same |
+| Project persistence and migration tests | `crates/project-format/src/tests.rs` | same |
+| UI helper tests | `apps/desktop/src/**/*.test.ts` | `pnpm test` |
 | Benchmarks with ground truth | `crates/evaluation`, `plandiff eval` | manual / CI nightly (pending) |
 | TypeScript unit tests | `apps/desktop/src/**/*.test.ts` (vitest) | `pnpm test` |
 | Native build | `cargo build -p plandiff-desktop` | CI on Linux and Windows |
@@ -27,8 +29,8 @@
 | 10 | Unreliable alignment warns | `unrelated_content_is_not_authoritative`, registration unit test, eval "unrelated" |
 | 11 | Reordered drawing sets matched or flagged | pending (sheet matching) |
 | 12 | Reports match authoritative records | `csv_report_matches_authoritative_records`, `validate_csv` on every export |
-| 13 | Review decisions survive reopening | pending (project format, M8) |
-| 14 | Cancellation leaves the project consistent | `cancellation_returns_error_and_no_result` (nothing stored before completion) |
+| 13 | Review decisions survive reopening | `round_trip_preserves_geometry_settings_and_review_decisions`, `reopened_project_rebuilds_the_same_evidence_from_embedded_documents`, `schema_1_results_are_upgraded_with_decisions_intact`; desktop checked in a real window (save, crash, recover, reopen) |
+| 14 | Cancellation leaves the project consistent | `cancellation_returns_error_and_no_result`, `cancelled_comparison_leaves_the_project_unchanged`, `failed_save_at_any_step_keeps_the_previous_file` (injected failure after each save step) |
 | 15 | Malformed files fail safely | `truncated_png_fails_safely`, `garbage_pdf_fails_safely`, `rejects_unknown_bytes` |
 
 ## Metrics

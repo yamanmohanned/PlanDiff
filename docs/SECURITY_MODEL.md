@@ -8,7 +8,7 @@ Engineering drawings can be confidential. PlanDiff is local-first.
   CSP restricts the webview to its own assets and IPC
   (`default-src 'self'; connect-src ipc: http://ipc.localhost`).
 - **Minimal Tauri capabilities.** `core:default`, `dialog:allow-open`,
-  `dialog:allow-save`. No filesystem, shell, HTTP or opener plugins. Files are
+  `dialog:allow-save`, `core:window:allow-set-title`. No filesystem, shell, HTTP or opener plugins. Files are
   read only by Rust commands, from paths the user chose in a native dialog or
   dropped on the window. `freezePrototype` is enabled.
 - **Safe parsing.** Format detected by magic bytes. Limits before decoding:
@@ -28,6 +28,18 @@ Engineering drawings can be confidential. PlanDiff is local-first.
   prefixed to prevent spreadsheet formula injection. Report paths are chosen by
   the user; writes are atomic (temp file + rename).
 - **Logging.** Reports contain file names, never full local paths.
+- **Project files are untrusted input.** Opened read-only with
+  `trusted_schema = OFF` (no schema-defined code runs), a 2 GiB size limit, an
+  `application_id` check before anything else, `integrity_check`, SHA-256 on
+  every embedded document and comparison, and strict deserialisation. Embedded
+  documents go through the same import limits as files on disk. Newer formats
+  are refused without writing. SQLite extensions are not loaded.
+- **Project writes.** Atomic (temporary file, verification, rename) with a
+  `.bak` of the previous save. Recovery files live in the app's local data
+  folder and are named only by validated project ids.
+- **Project contents.** A project embeds the compared documents and contains
+  reviewer names and comments. Sharing a project shares the drawings. Project
+  files are not encrypted.
 
 ## Pending
 

@@ -1,11 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Minimal capabilities for the main window: events and native open/save dialogs only. File access happens in Rust commands on paths the user picked.",
-  "windows": ["main"],
+  "description": "Minimal capabilities for the main window: events, native open/save dialogs and the window title. File access happens in Rust commands on paths the user picked.",
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:default",
     "dialog:allow-open",
-    "dialog:allow-save"
+    "dialog:allow-save",
+    "core:window:allow-set-title"
   ]
 }

@@ -17,6 +17,7 @@ plandiff-contracts.workspace = true
 plandiff-core.workspace = true
 plandiff-raster-diff.workspace = true
 plandiff-import.workspace = true
+plandiff-project.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", features = [] }

@@ -8,6 +8,7 @@
 | drawing-registration | `.claude/skills/drawing-registration/SKILL.md` | 0.1 | Proprietary | Active | Captures the point-to-line ICP and pixel-index fixes that took quarter-turn reliability from 67% to 100% (dev) |
 | raster-change-detection | `.claude/skills/raster-change-detection/SKILL.md` | 0.1 | Proprietary | Active | Captures tolerance/significance tuning; mandatory scenario tests pass |
 | vector-text-comparison | `.claude/skills/vector-text-comparison/SKILL.md` | 0.1 | Proprietary | Active | Captures the coincident-segment width rule and painting-order lesson that took the rewritten-PDF scenario from 45 false changes to 0 (dev) |
+| project-persistence | `.claude/skills/project-persistence/SKILL.md` | 0.1 | Proprietary | Active | Captures the float round-trip finding and the save/verify/rename order; 15 persistence tests including injected failures |
 | tauri-desktop-security | `.claude/skills/tauri-desktop-security/SKILL.md` | 0.1 | Proprietary | Active | Capabilities limited to core + open/save dialogs; CSP; atomic export |
 
 ## Environment inventory (inspected, not installed into the repo)

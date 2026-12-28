@@ -37,3 +37,4 @@ cargo run --release -p plandiff-cli -- eval --split dev --pairs 8
 See the table in `README.md` and `docs/SYSTEM_ARCHITECTURE.md`. Repository-local
 skills are in `.claude/skills/*/SKILL.md`; use them when their activation
 condition matches.
+- Project file changes: follow `.claude/skills/project-persistence/SKILL.md`; never edit an old format reader, add a new one.

@@ -2871,6 +2871,7 @@ dependencies = [
  "plandiff-contracts",
  "plandiff-core",
  "plandiff-import",
+ "plandiff-project",
  "plandiff-raster-diff",
  "serde",
  "serde_json",

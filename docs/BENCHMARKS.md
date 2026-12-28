@@ -5,6 +5,22 @@ All numbers below were measured on 2026-12-28 in a cloud Linux container
 commit that added this file. They are **synthetic** results; real-world
 validation has not been done (see `KNOWN_LIMITATIONS.md`).
 
+## M8 project persistence (2026-12-28, Linux container, release build)
+
+Measured by a throwaway harness (not in the repo) calling `plandiff_project::save`
+and `open` five times each; median reported. `open` includes every integrity
+check (SQLite `integrity_check`, SHA-256 of every document and comparison).
+
+| Project | Comparisons | Changes | Embedded | File | Save | Open + verify |
+|---|---|---|---|---|---|---|
+| A1 vector PDF pair (M5 benchmark files) | 1 | 6 | 0.1 MB | 0.1 MB | 3 ms | under 1 ms |
+| 20 A3 vector PDF pairs | 20 | 122 | 0.8 MB | 1.0 MB | 10 ms | 2 ms |
+| 2 x 60 MB embedded documents | 1 | 6 | 120.0 MB | 120.1 MB | 859 ms | 364 ms |
+
+Reopening a comparison in the app also rebuilds its evidence images from the
+embedded documents: 4.5 s for the A1 pair (the comparison itself took 4.8 s in
+the same run). Rebuilt records were identical to the saved ones.
+
 ## M5 (vector, text, fusion): holdout split, reported numbers
 
 Measured 2026-12-28 (evening) on the same container, engine with vector/text

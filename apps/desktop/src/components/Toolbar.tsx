@@ -5,12 +5,16 @@ const STAGE_LABEL: Record<string, string> = {
   import_original: "Reading original",
   import_revised: "Reading revised",
   registration: "Aligning sheets",
+  rebuilding: "Rebuilding drawings",
   comparison: "Comparing",
   done: "Finishing",
 };
 
 export function Toolbar() {
-  const { original, revised, phase, stage, run, cancel, result, mode, setMode, theme, toggleTheme, changeOpacity, setChangeOpacity } = useStore();
+  const { original, revised, phase, stage, run, cancel, result, mode, setMode, theme, toggleTheme, changeOpacity, setChangeOpacity, project, saving } = useStore();
+  const { newProject, openProject, saveProject } = useStore.getState();
+  const busy = phase === "running" || saving;
+  const hasWork = (project?.comparisons.length ?? 0) > 0;
   const exportAs = async (format: "json" | "csv") => {
     if (!result) return;
     const base = `${result.revised.file_name.replace(/\.[^.]+$/, "")}-changes.${format}`;
@@ -23,6 +27,12 @@ export function Toolbar() {
         <span className="logo" aria-hidden />
         <span className="name">PlanDiff</span>
         <span className="by">VELQOR</span>
+      </div>
+      <div className="tb-group project-actions">
+        <button className="btn ghost sm" disabled={busy} onClick={() => void newProject()} title="New project (Ctrl+N)">New</button>
+        <button className="btn ghost sm" disabled={busy} onClick={() => void openProject()} title="Open project (Ctrl+O)">Open…</button>
+        <button className="btn ghost sm" disabled={busy || !hasWork} onClick={() => void saveProject()} title="Save project (Ctrl+S)">{saving ? "Saving…" : "Save"}</button>
+        <button className="btn ghost sm" disabled={busy || !hasWork} onClick={() => void saveProject(true)} title="Save project as (Ctrl+Shift+S)">Save as…</button>
       </div>
       <div className="tb-group">
         {phase === "running" ? (
@@ -51,8 +61,9 @@ export function Toolbar() {
       )}
       <div className="tb-group right">
         <button className="btn ghost" disabled={!result} onClick={() => window.dispatchEvent(new Event("plandiff-fit"))} title="Fit page (F)">Fit</button>
-        <button className="btn ghost" disabled={!result} onClick={() => void exportAs("csv")}>Export CSV</button>
-        <button className="btn ghost" disabled={!result} onClick={() => void exportAs("json")}>Export JSON</button>
+        <span className="tb-label">Export</span>
+        <button className="btn ghost" disabled={!result} onClick={() => void exportAs("csv")} title="Export the change list as CSV">CSV</button>
+        <button className="btn ghost" disabled={!result} onClick={() => void exportAs("json")} title="Export the comparison as JSON">JSON</button>
         <button className="btn ghost icon" onClick={toggleTheme} aria-label="Toggle theme" title="Toggle light/dark theme">{theme === "dark" ? "☀" : "☾"}</button>
       </div>
     </header>

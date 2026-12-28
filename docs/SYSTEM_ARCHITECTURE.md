@@ -44,6 +44,6 @@
 
 ## Planned subsystems
 
-`vector-diff` (PDF paths, DXF), `text-diff` (native PDF text, OCR fallback),
-`change-fusion`, `project-format` (SQLite, migrations, autosave), `report-engine`
-(PDF/XLSX), `sheet-matching`. Each will consume and produce `contracts` types.
+`report-engine` (PDF/XLSX), `sheet-matching`, DXF import and OCR. Implemented
+since this list was written: `vector-diff`, `text-diff`, `change-fusion` (M5)
+and `project-format` (M8, see `PROJECT_FORMAT.md`). Each will consume and produce `contracts` types.

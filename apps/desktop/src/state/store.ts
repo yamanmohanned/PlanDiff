@@ -1,6 +1,7 @@
 import { create } from "zustand";
-import type { ChangeRecord, ComparisonResult, DocumentInfo, ReviewStatus } from "../contracts";
-import { api, type LayerName } from "../api";
+import type { ChangeRecord, ComparisonResult, DocumentInfo, OpenedProject, ProjectInfo, RecoveryEntry, ReportSettings, ReviewStatus } from "../contracts";
+import { api, pickProjectSavePath, pickProjectToOpen, type LayerName } from "../api";
+import { suggestedFileName } from "./project";
 import { EMPTY_FILTER, type ChangeFilter } from "./filters";
 
 export type ViewMode = "overlay" | "side" | "swipe" | "blink" | "original" | "revised" | "changes" | "heatmap";
@@ -19,6 +20,9 @@ export const VIEW_MODES: { id: ViewMode; label: string; key: string }[] = [
 export interface SourceSlot { path: string; info: DocumentInfo; page: number }
 
 type Phase = "idle" | "running" | "done" | "error";
+
+/** Answer to "you have unsaved changes". */
+export type UnsavedChoice = "save" | "discard" | "cancel";
 
 interface State {
   original: SourceSlot | null;
@@ -49,6 +53,28 @@ interface State {
   cancel: () => Promise<void>;
   ensureLayer: (layer: LayerName) => Promise<void>;
   review: (id: string, status?: ReviewStatus, comment?: string) => Promise<void>;
+
+  // Project
+  project: ProjectInfo | null;
+  /** Messages from opening a project (upgrades, recovery, engine differences). */
+  notes: string[];
+  recovery: RecoveryEntry[];
+  /** Pending unsaved-changes question, answered through `answerUnsaved`. */
+  unsavedPrompt: { action: string; resolve: (c: UnsavedChoice) => void } | null;
+  saving: boolean;
+  refreshProject: () => Promise<void>;
+  askUnsaved: (action: string) => Promise<boolean>;
+  answerUnsaved: (c: UnsavedChoice) => void;
+  newProject: () => Promise<void>;
+  openProject: (path?: string) => Promise<void>;
+  saveProject: (saveAs?: boolean) => Promise<boolean>;
+  selectComparison: (id: string) => Promise<void>;
+  removeComparison: (id: string) => Promise<void>;
+  editProject: (edit: { name?: string; report?: ReportSettings }) => Promise<void>;
+  checkRecovery: () => Promise<void>;
+  restoreRecovery: (id: string) => Promise<void>;
+  discardRecovery: (id: string) => Promise<void>;
+  dismissNotes: () => void;
 }
 
 const saved = (k: string, d: string) => (typeof localStorage !== "undefined" ? localStorage.getItem(k) ?? d : d);
@@ -109,6 +135,7 @@ export const useStore = create<State>((set, get) => ({
       if (get().jobId !== jobId) return;
       set({ result, phase: "done", stage: null, jobId: null });
       get().setMode(get().mode);
+      await get().refreshProject();
     } catch (e) {
       if (get().jobId !== jobId) return;
       const msg = String(e);
@@ -129,6 +156,131 @@ export const useStore = create<State>((set, get) => ({
     const { result, reviewer } = get();
     if (!result) return;
     const updated: ChangeRecord = await api.review({ comparisonId: result.comparison_id, changeId: id, reviewer, status, comment });
-    set((s) => s.result ? { result: { ...s.result, changes: s.result.changes.map((c) => (c.id === id ? updated : c)) } } : {});
+    set((s) => {
+      if (!s.result || s.result.comparison_id !== result.comparison_id) return {};
+      const next = { ...s.result, changes: s.result.changes.map((c) => (c.id === id ? updated : c)) };
+      const changed = updated.modified_at_ms !== result.changes.find((c) => c.id === id)?.modified_at_ms;
+      const project = s.project && {
+        ...s.project,
+        dirty: s.project.dirty || changed,
+        comparisons: s.project.comparisons.map((c) => (c.comparison_id === next.comparison_id ? next : c)),
+      };
+      return { result: next, project };
+    });
   },
+
+  project: null,
+  notes: [],
+  recovery: [],
+  unsavedPrompt: null,
+  saving: false,
+  refreshProject: async () => set({ project: await api.projectInfo() }),
+  askUnsaved: async (action) => {
+    const p = get().project;
+    if (!p || !p.dirty || p.comparisons.length === 0) return true;
+    const choice = await new Promise<UnsavedChoice>((resolve) => set({ unsavedPrompt: { action, resolve } }));
+    set({ unsavedPrompt: null });
+    if (choice === "cancel") return false;
+    if (choice === "save") return get().saveProject();
+    await api.discardUnsaved();
+    return true;
+  },
+  answerUnsaved: (c) => get().unsavedPrompt?.resolve(c),
+  newProject: async () => {
+    if (get().phase === "running" || !(await get().askUnsaved("start a new project"))) return;
+    const project = await api.newProject();
+    set({ project, notes: [], result: null, layers: {}, selectedId: null, phase: "idle", original: null, revised: null });
+  },
+  openProject: async (path) => {
+    if (get().phase === "running" || !(await get().askUnsaved("open another project"))) return;
+    const target = path ?? (await pickProjectToOpen());
+    if (!target) return;
+    try {
+      applyOpened(await api.openProject(target));
+    } catch (e) {
+      set({ error: `Could not open the project: ${String(e)}` });
+    }
+  },
+  saveProject: async (saveAs = false) => {
+    const p = get().project ?? (await api.projectInfo());
+    if (p.comparisons.length === 0) {
+      set({ error: "Run a comparison before saving: a project needs at least one comparison." });
+      return false;
+    }
+    let path: string | null = null;
+    if (saveAs || !p.path) {
+      path = await pickProjectSavePath(p.path ?? suggestedFileName(p.name));
+      if (!path) return false;
+    }
+    set({ saving: true });
+    try {
+      const project = await api.saveProject(path);
+      // Notes about recovery or upgrades no longer apply once saved.
+      set({ project, saving: false, notes: project.dirty ? get().notes : [] });
+      return true;
+    } catch (e) {
+      set({ saving: false, error: `The project was not saved: ${String(e)}. The previous file is unchanged.` });
+      return false;
+    }
+  },
+  selectComparison: async (id) => {
+    const p = get().project;
+    const r = p?.comparisons.find((c) => c.comparison_id === id);
+    if (!p || !r || get().phase === "running" || get().result?.comparison_id === id) return;
+    set({ result: r, layers: {}, selectedId: null });
+    if (p.evidenceReady.includes(id)) {
+      set({ phase: "done" });
+      get().setMode(get().mode);
+      return;
+    }
+    const jobId = `evidence-${Date.now()}`;
+    set({ phase: "running", stage: "import_original", jobId, error: null });
+    try {
+      const check = await api.loadEvidence(jobId, id);
+      if (get().jobId !== jobId) return;
+      set((s) => ({
+        phase: "done", stage: null, jobId: null,
+        notes: check.note ? [...s.notes, check.note] : s.notes,
+        project: s.project && { ...s.project, evidenceReady: [...s.project.evidenceReady, id] },
+      }));
+      get().setMode(get().mode);
+    } catch (e) {
+      if (get().jobId !== jobId) return;
+      const msg = String(e);
+      const cancelled = msg.includes("cancelled");
+      set({
+        phase: cancelled ? "idle" : "error", stage: null, jobId: null,
+        error: cancelled ? null : `The saved records are shown, but the drawings could not be rebuilt: ${msg}`,
+      });
+    }
+  },
+  removeComparison: async (id) => {
+    const project = await api.editProject({ removeComparison: id });
+    set((s) => ({ project, ...(s.result?.comparison_id === id ? { result: null, layers: {}, selectedId: null, phase: "idle" as Phase } : {}) }));
+  },
+  editProject: async (edit) => set({ project: await api.editProject(edit) }),
+  checkRecovery: async () => set({ recovery: await api.listRecovery() }),
+  restoreRecovery: async (id) => {
+    try {
+      applyOpened(await api.restoreRecovery(id));
+      set((s) => ({ recovery: s.recovery.filter((r) => r.projectId !== id) }));
+    } catch (e) {
+      set({ error: `Could not recover the project: ${String(e)}` });
+    }
+  },
+  discardRecovery: async (id) => {
+    await api.discardRecovery(id);
+    set((s) => ({ recovery: s.recovery.filter((r) => r.projectId !== id) }));
+  },
+  dismissNotes: () => set({ notes: [] }),
 }));
+
+/** Show an opened project: its first comparison is selected and its evidence rebuilt. */
+function applyOpened(o: OpenedProject) {
+  useStore.setState({
+    project: o.project, notes: o.notes, result: null, layers: {}, selectedId: null, phase: "idle", error: null,
+    original: null, revised: null,
+  });
+  const first = o.project.comparisons[0];
+  if (first) void useStore.getState().selectComparison(first.comparison_id);
+}

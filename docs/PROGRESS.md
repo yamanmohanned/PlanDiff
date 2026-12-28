@@ -2,6 +2,49 @@
 
 Resume from here. Keep entries short and evidence-based.
 
+## 2026-12-28 (night): M8 part 1, project persistence (branch `feature/m8-project-persistence`)
+
+**Base:** `feature/m5-vector-text-fusion` at 6071249. Started on Yaman's request
+"Start saving projects". Same environment and single model as below.
+
+### Implemented
+
+- `crates/project-format` (`plandiff-project`): `.plandiff` SQLite project
+  with embedded documents (SHA-256 verified), complete results (settings,
+  registration, records, review history, engine and schema versions), report
+  settings. Spec in `PROJECT_FORMAT.md`.
+- Atomic save (temp file, fsync, read-back verification, `.bak`, rename);
+  corruption detection (application id, `integrity_check`, per-row digests,
+  references); backup fallback on open; newer formats refused without writing;
+  schema-1 results upgraded with decisions intact.
+- `application-core::compare_bytes` for in-memory and embedded documents.
+- Desktop: New / Open / Save / Save as (Ctrl+N/O/S/Shift+S), project panel with
+  comparison list, review progress and report settings, autosave every 20 s to
+  a recovery folder, crash recovery dialog, Save / Don't save / Cancel on close,
+  open `.plandiff` from the command line or by drag and drop, window title.
+- Found and fixed: JSON floats did not round-trip exactly (enabled
+  `serde_json/float_roundtrip`).
+
+### Verified results
+
+| Check | Result |
+|---|---|
+| `cargo test --release --workspace --exclude plandiff-desktop` | 68 passed, 0 failed (15 new persistence tests) |
+| `pnpm test` / `pnpm build` | 14 passed / OK |
+| Rebuilt evidence vs saved records (A1 and fixture) | Identical ids, categories and bounds |
+| Real window on Linux (Xvfb) | Screenshot `docs/images/project-reopened-linux.png`. Compared, reviewed, saved; killed the process after autosave; restart offered recovery; recovered decisions; saved (`.bak` created, recovery removed); close with a pending change asked to save; reopened from the file argument with all decisions |
+| Save / open timings | A1 pair: 3 ms / under 1 ms; 20 A3 pairs (1 MB file): 10 ms / 2 ms; 2 x 60 MB documents: 859 ms / 364 ms. Reopen evidence rebuild for A1: 4.5 s. See `BENCHMARKS.md` |
+
+Not verified: Windows runtime (save dialogs, file association, recovery folder
+path on Windows), network drives, real-world drawings.
+
+### Next actions
+
+1. Owner review of the three stacked branches.
+2. M8 part 2: revision history in the UI, PDF/XLSX reports using report settings.
+3. Sheet matching for multi-page sets (scenario 11).
+4. M7 workspace polish; tiled rendering for A0.
+
 ## 2026-12-28 (evening): M5 vector, text, fusion (branch `feature/m5-vector-text-fusion`)
 
 **Base:** `feature/m0-m4-foundation` at bd788f6. Started on Yaman's request

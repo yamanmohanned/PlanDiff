@@ -39,9 +39,18 @@
 
 ## Workflow
 
-- Review decisions and comments live in memory; there is no project file,
-  autosave or recovery yet (M8). Closing the app loses review state unless a
-  JSON/CSV export was written.
+- Projects save and reopen with review decisions (M8). Reopening rebuilds the
+  evidence images from the embedded drawings, which takes as long as the
+  original comparison (about 4.5 s for an A1 vector PDF).
+- Projects embed the compared drawings, so a project is as large as its
+  drawings. Project files are not encrypted; sharing a project shares the drawings.
+- Autosave copies unsaved work every 20 s, so a crash can lose up to 20 s.
+- No revision history browser or project-level diff between saves yet; the
+  only earlier version kept is the `.bak` of the previous save.
+- Report author is stored in the project but not yet printed (PDF/XLSX reports
+  are pending). "Include dismissed changes" applies to CSV and JSON exports.
+- Re-running a comparison that already has review decisions keeps the saved
+  records; to re-check it with a newer engine, remove it and compare again.
 - Exports: JSON and CSV only. PDF, XLSX, annotated PDF and snapshots are pending.
 - Manual alignment is available in the CLI only, not in the UI.
 - No magnifier, measurement tool, layer controls or ignore-region drawing in the

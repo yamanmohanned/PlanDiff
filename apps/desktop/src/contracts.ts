@@ -90,3 +90,21 @@ export const REVIEW_LABEL: Record<ReviewStatus, string> = {
   pending: "Pending", confirmed: "Confirmed", dismissed: "Dismissed",
   requires_clarification: "Requires clarification", resolved: "Resolved",
 };
+
+// ---- Project file (crates/project-format) ----
+
+export interface ReportSettings { author: string; include_dismissed: boolean; default_format: "csv" | "json" }
+
+export interface ProjectInfo {
+  projectId: string; name: string; path: string | null; dirty: boolean;
+  report: ReportSettings;
+  /** Authoritative records, in display order. */
+  comparisons: ComparisonResult[];
+  /** Comparisons whose evidence rasters are loaded in this session. */
+  evidenceReady: string[];
+  embeddedBytes: number;
+}
+
+export interface OpenedProject { project: ProjectInfo; notes: string[]; recoveredFromBackup: boolean }
+export interface EvidenceCheck { comparisonId: string; matchesSaved: boolean; note: string | null }
+export interface RecoveryEntry { projectId: string; name: string; originalPath: string | null; autosavedAtMs: number; comparisons: number }

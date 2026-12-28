@@ -1,5 +1,6 @@
 import { api, pickFile } from "../api";
 import { useStore, type SourceSlot } from "../state/store";
+import { ProjectPanel } from "./ProjectPanel";
 
 export async function loadSource(slot: "original" | "revised", path: string) {
   const { setSource } = useStore.getState();
@@ -51,8 +52,9 @@ export function SourcesPanel() {
   const reg = result?.registration;
   return (
     <aside className="panel left">
+      <ProjectPanel />
       <section>
-        <h3>Revisions</h3>
+        <h3>New comparison</h3>
         <Slot slot="original" label="Original" />
         <Slot slot="revised" label="Revised" />
       </section>
