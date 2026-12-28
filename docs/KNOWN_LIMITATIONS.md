@@ -39,9 +39,9 @@
 
 ## Platform and release
 
-- Built and visually checked on Linux (Xvfb, WebKitGTK) only. **Windows has not
-  been verified**; a CI job for Windows is defined but its results are not
-  part of this ledger unless recorded in `PROGRESS.md`.
+- Built and visually checked on Linux (Xvfb, WebKitGTK). On Windows, CI has only
+  compiled the app and produced unsigned NSIS/MSI bundles; **installation and
+  runtime on Windows have not been verified**.
 - No code signing, installer verification, updater, licensing or SBOM yet.
 - Very large sheets (A0 at 300 DPI) are within import limits but rendering is a
   single full-resolution canvas image; tiling is pending (M7).

@@ -39,8 +39,11 @@ single Claude session (`claude-opus-5-5`), no model routing, no subagents.
 | Real window | Xvfb + WebKitGTK, app launched with two synthetic PDFs | Comparison ran end to end; screenshots in `docs/images/` |
 | Holdout benchmark | `plandiff eval --split holdout --pairs 20` | See `BENCHMARKS.md`: precision 99.1 to 100%, recall 97% (clean, transformed, quarter turn, vector PDF), 100% (crop), 93% (simulated scan); 0 false changes on 80 presentation-only pairs |
 
-**Not verified:** Windows build or install (CI job defined; not observed here),
-code signing (none), real-world drawings (none available), A0/300 DPI performance.
+| GitHub CI run 52369350583 (commit cdffc55) | `.github/workflows/ci.yml` | All jobs passed: engine tests (Linux), desktop build (Ubuntu 24.04), desktop build **and unsigned NSIS/MSI bundling on `windows-latest`** (artifact `plandiff-windows-unsigned`, 12 MB, kept 7 days) |
+
+**Not verified:** installing or running the Windows build (CI only compiled and
+packaged it; no clean-machine install test), code signing (none), real-world
+drawings (none available), A0/300 DPI performance.
 
 ### Decisions
 
@@ -54,8 +57,8 @@ in-memory review state, no vector/text diff, no sheet matching, Windows unverifi
 
 ### Next actions (in order)
 
-1. Check the CI run of this branch on GitHub (Windows desktop job); record the
-   result here.
+1. Install the unsigned Windows bundle on a clean Windows x64 machine and record
+   the result (owner or a Windows test runner needed).
 2. M5 text diff: extract native PDF text with positions (hayro-interpret text
    callbacks), diff strings per location, emit `TextChanged` /
    `DimensionAnnotationChanged`; re-run holdout (expect the dimension misses to close).
