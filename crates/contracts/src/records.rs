@@ -52,6 +52,10 @@ pub struct ComparisonSettings {
     pub render_dpi: f64,
     /// Ink farther than this from any ink on the other revision is a candidate change.
     pub tolerance_px: f64,
+    /// A candidate region is reported only if some of its pixels are at least
+    /// this far from ink on the other revision. Regions below it are thin
+    /// slivers produced by line weight, anti-aliasing or resampling.
+    pub significance_px: f64,
     /// Candidate change pixels are grouped when closer than this distance.
     pub group_distance_px: f64,
     /// Regions smaller than this (in changed pixels) are discarded as noise.
@@ -70,7 +74,8 @@ impl Default for ComparisonSettings {
     fn default() -> Self {
         Self {
             render_dpi: 150.0,
-            tolerance_px: 2.5,
+            tolerance_px: 1.5,
+            significance_px: 2.6,
             group_distance_px: 14.0,
             min_region_pixels: 16,
             ink_contrast: 60,
@@ -248,6 +253,9 @@ pub struct CoverageStats {
     pub original_ink_outside_coverage: u64,
     /// Pixels excluded by user ignore regions.
     pub ignored_pixels: u64,
+    /// Candidate regions discarded as presentation-only slivers (below the
+    /// significance distance). Kept as a count so suppression is visible.
+    pub suppressed_sliver_regions: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]

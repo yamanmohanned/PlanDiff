@@ -1,0 +1,20 @@
+[package]
+name = "plandiff-core"
+description = "Application core: comparison pipeline orchestration, cancellation, progress, report export."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+plandiff-contracts.workspace = true
+plandiff-image.workspace = true
+plandiff-import.workspace = true
+plandiff-registration.workspace = true
+plandiff-raster-diff.workspace = true
+image.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+plandiff-synth.workspace = true

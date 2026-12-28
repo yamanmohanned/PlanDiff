@@ -1,0 +1,15 @@
+[package]
+name = "plandiff-synth"
+description = "Synthetic architectural revision generator with exact ground truth (raster and vector PDF output)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+plandiff-contracts.workspace = true
+plandiff-image.workspace = true
+tiny-skia.workspace = true
+image.workspace = true
+rand.workspace = true
+rand_chacha.workspace = true
+serde.workspace = true

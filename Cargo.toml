@@ -5,6 +5,9 @@ members = [
     "crates/image-processing",
     "crates/document-import",
     "crates/registration-engine",
+    "crates/raster-diff",
+    "crates/synthetic-revisions",
+    "crates/application-core",
     # MEMBERS_TODO
 ]
 

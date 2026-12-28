@@ -1,0 +1,11 @@
+[package]
+name = "plandiff-raster-diff"
+description = "Deterministic raster comparison: tolerance-based ink differencing, grouping, move candidates, evidence layers."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+plandiff-contracts.workspace = true
+plandiff-image.workspace = true
+image.workspace = true
