@@ -29,6 +29,7 @@ request "Reports and history". Same environment and single model as below.
 | `cargo test --release --workspace --exclude plandiff-desktop` | 78 passed, 0 failed (10 new report tests) |
 | `pnpm test` / `pnpm build` | 16 passed / OK |
 | Real window on Linux (Xvfb) | Screenshots `docs/images/history-tab-linux.png`, `docs/images/report-pdf-changes-page.png`. History tab lists the saved project's decisions; PDF (47 KB) and Excel (9 KB) exported from the app, each validated before writing |
+| GitHub CI run 52398750887 (commit a62b7a0) | All jobs passed: engine tests, Ubuntu desktop build, Windows desktop build and unsigned bundle |
 | Independent readers | LibreOffice opened the app's PDF and converted the workbook to CSV with the same ids, statuses, coordinates and history |
 | Report timings (release) | A1 pair, 6 changes: PDF 0.30 s incl. sheet image (80 KB), validate 6 ms; Excel 3 ms, validate 0.5 ms. Demo pair, 7 changes: PDF 24 ms (49 KB) |
 
