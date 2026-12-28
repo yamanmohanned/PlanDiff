@@ -1,0 +1,13 @@
+[package]
+name = "plandiff-image"
+description = "Deterministic raster primitives: ink extraction, distance transforms, morphology, components, warping."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+plandiff-contracts.workspace = true
+image.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

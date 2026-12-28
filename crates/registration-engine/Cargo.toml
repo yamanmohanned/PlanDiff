@@ -1,0 +1,13 @@
+[package]
+name = "plandiff-registration"
+description = "Similarity registration of drawing revisions: Fourier-Mellin coarse search, robust trimmed ICP refinement, quality metrics."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+plandiff-contracts.workspace = true
+plandiff-image.workspace = true
+rustfft.workspace = true
+
+[dev-dependencies]
