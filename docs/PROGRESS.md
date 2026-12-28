@@ -32,7 +32,7 @@ single Claude session (`claude-opus-5-5`), no model routing, no subagents.
 
 | Check | Command | Result |
 |---|---|---|
-| Rust tests | `cargo test --release --workspace --exclude plandiff-desktop` | 46 passed, 0 failed |
+| Rust tests | `cargo test --release --workspace --exclude plandiff-desktop` | 36 passed, 0 failed |
 | TS tests | `cd apps/desktop && pnpm test` | 9 passed |
 | Frontend build | `pnpm build` (tsc + vite) | OK |
 | Native shell (Linux) | `cargo build --release -p plandiff-desktop --features tauri/custom-protocol` | OK |
