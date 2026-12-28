@@ -38,6 +38,11 @@ enum Cmd {
         seed: u64,
         #[arg(long, default_value_t = 5)]
         changes: usize,
+        /// Sheet size in pixels at 150 DPI (default A4 landscape: 1754 x 1240; A1: 4967 x 3508).
+        #[arg(long, default_value_t = 1754.0)]
+        width: f32,
+        #[arg(long, default_value_t = 1240.0)]
+        height: f32,
         #[arg(long, default_value = "synthetic")]
         out: PathBuf,
     },
@@ -125,8 +130,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             println!("timings: {:?}", r.timings);
             println!("written to {}", out.display());
         }
-        Cmd::Synth { seed, changes, out } => {
-            let spec = plandiff_synth::PairSpec::clean(seed, changes);
+        Cmd::Synth { seed, changes, width, height, out } => {
+            let mut spec = plandiff_synth::PairSpec::clean(seed, changes);
+            spec.width = width;
+            spec.height = height;
             let pair = plandiff_synth::generate_pair(&spec);
             std::fs::create_dir_all(&out)?;
             std::fs::write(out.join("original.png"), png_gray(&pair.original))?;

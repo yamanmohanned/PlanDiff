@@ -1,0 +1,44 @@
+# Test strategy
+
+## Layers
+
+| Layer | Where | Runs |
+|---|---|---|
+| Rust unit + property tests | each crate (`proptest` for the distance transform) | `cargo test --release --workspace --exclude plandiff-desktop` |
+| Pipeline scenario tests | `crates/application-core/src/tests.rs` | same |
+| Benchmarks with ground truth | `crates/evaluation`, `plandiff eval` | manual / CI nightly (pending) |
+| TypeScript unit tests | `apps/desktop/src/**/*.test.ts` (vitest) | `pnpm test` |
+| Native build | `cargo build -p plandiff-desktop` | CI on Linux and Windows |
+| UI interaction, visual regression, E2E | pending (WebDriver via tauri-driver) | M7 |
+
+## Mandatory scenarios from the brief
+
+| # | Scenario | Coverage |
+|---|---|---|
+| 1 | Self-compare yields no changes | `self_comparison_has_no_changes`, eval "identical" |
+| 2 | Equivalent vector geometry yields no false changes | pending vector-diff (M5); raster path covered by "vector PDF import" eval |
+| 3 | Different DPI alone yields no changes | `rotation_translation_and_dpi_only_produce_no_changes`, eval "DPI only" |
+| 4 | Rotation/translation corrected without hiding changes | same + `transformed_changes_are_still_detected`, registration unit tests |
+| 5 | Added geometry detected | `clean_changes_are_detected_without_false_positives` |
+| 6 | Removed geometry detected | same |
+| 7 | Moved geometry identified or marked ambiguous | eval "moves flagged" column; MovedCandidate with uncertainty note |
+| 8 | Numeric dimension changes preserved | synthetic dimension edits; single-glyph misses are a known limitation |
+| 9 | Partial overlap is not false removal | `partial_overlap_is_not_reported_as_removal`, eval "25% crop" |
+| 10 | Unreliable alignment warns | `unrelated_content_is_not_authoritative`, registration unit test, eval "unrelated" |
+| 11 | Reordered drawing sets matched or flagged | pending (sheet matching) |
+| 12 | Reports match authoritative records | `csv_report_matches_authoritative_records`, `validate_csv` on every export |
+| 13 | Review decisions survive reopening | pending (project format, M8) |
+| 14 | Cancellation leaves the project consistent | `cancellation_returns_error_and_no_result` (nothing stored before completion) |
+| 15 | Malformed files fail safely | `truncated_png_fails_safely`, `garbage_pdf_fails_safely`, `rejects_unknown_bytes` |
+
+## Metrics
+
+Precision, recall and F1 on change regions (a truth change is detected when a
+reported change intersects its box inflated by 6 px; a reported change is true
+when it intersects any truth box), false positives on no-change pairs, median
+localisation error (centre distance), registration error against the exact
+transform (median and max over a 9x9 grid), reliability rate, runtime.
+
+## Rules
+
+Never weaken thresholds to pass. Tune on dev seeds only; report holdout.

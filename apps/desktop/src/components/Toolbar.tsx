@@ -1,0 +1,60 @@
+import { api, pickSavePath } from "../api";
+import { useStore, VIEW_MODES } from "../state/store";
+
+const STAGE_LABEL: Record<string, string> = {
+  import_original: "Reading original",
+  import_revised: "Reading revised",
+  registration: "Aligning sheets",
+  comparison: "Comparing",
+  done: "Finishing",
+};
+
+export function Toolbar() {
+  const { original, revised, phase, stage, run, cancel, result, mode, setMode, theme, toggleTheme, changeOpacity, setChangeOpacity } = useStore();
+  const exportAs = async (format: "json" | "csv") => {
+    if (!result) return;
+    const base = `${result.revised.file_name.replace(/\.[^.]+$/, "")}-changes.${format}`;
+    const path = await pickSavePath(base, format);
+    if (path) await api.exportReport(result.comparison_id, path, format);
+  };
+  return (
+    <header className="toolbar">
+      <div className="brand">
+        <span className="logo" aria-hidden />
+        <span className="name">PlanDiff</span>
+        <span className="by">VELQOR</span>
+      </div>
+      <div className="tb-group">
+        {phase === "running" ? (
+          <>
+            <span className="progress" role="status"><span className="spinner" aria-hidden />{STAGE_LABEL[stage ?? ""] ?? "Working"}…</span>
+            <button className="btn" onClick={() => void cancel()}>Cancel</button>
+          </>
+        ) : (
+          <button className="btn primary" disabled={!original || !revised} onClick={() => void run()} title="Run comparison (Ctrl+Enter)">
+            Compare
+          </button>
+        )}
+      </div>
+      <nav className="modes" role="tablist" aria-label="View mode">
+        {VIEW_MODES.map((m) => (
+          <button key={m.id} role="tab" aria-selected={mode === m.id} disabled={!result} className={mode === m.id ? "on" : ""} onClick={() => setMode(m.id)} title={`${m.label} (${m.key})`}>
+            {m.label}
+          </button>
+        ))}
+      </nav>
+      {mode === "changes" && result && (
+        <label className="opacity" title="Change evidence emphasis">
+          Emphasis
+          <input type="range" min={0} max={1} step={0.05} value={changeOpacity} onChange={(e) => setChangeOpacity(Number(e.target.value))} />
+        </label>
+      )}
+      <div className="tb-group right">
+        <button className="btn ghost" disabled={!result} onClick={() => window.dispatchEvent(new Event("plandiff-fit"))} title="Fit page (F)">Fit</button>
+        <button className="btn ghost" disabled={!result} onClick={() => void exportAs("csv")}>Export CSV</button>
+        <button className="btn ghost" disabled={!result} onClick={() => void exportAs("json")}>Export JSON</button>
+        <button className="btn ghost icon" onClick={toggleTheme} aria-label="Toggle theme" title="Toggle light/dark theme">{theme === "dark" ? "☀" : "☾"}</button>
+      </div>
+    </header>
+  );
+}

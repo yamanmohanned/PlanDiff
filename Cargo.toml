@@ -10,7 +10,7 @@ members = [
     "crates/application-core",
     "crates/evaluation",
     "crates/plandiff-cli",
-    # MEMBERS_TODO
+    "apps/desktop/src-tauri",
 ]
 
 [workspace.package]

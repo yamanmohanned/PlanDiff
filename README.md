@@ -1,0 +1,80 @@
+# PlanDiff by VELQOR
+
+**Architectural Revision Intelligence. Every change. Clearly revealed.**
+
+PlanDiff compares revisions of architectural and engineering drawings, finds the
+changes that matter, suppresses presentation noise (resolution, rotation, shift,
+line weight, scan artefacts), and gives reviewers a professional workspace to
+confirm, dismiss, comment on and export every change.
+
+Automated comparison supports professional review. It does not replace
+engineering verification, and nothing in PlanDiff certifies structural safety
+or code compliance.
+
+## Status
+
+Early development (milestones M0 to M4 of `docs/IMPLEMENTATION_PLAN.md`).
+See `docs/PROGRESS.md` for the exact state, verified test results and next steps,
+and `docs/BENCHMARKS.md` for measured accuracy.
+
+What works today:
+
+- Import of PDF (vector, scanned, mixed; rendered locally), PNG, JPEG and TIFF with
+  size limits, magic-byte format detection and safe failure on damaged files.
+- Automatic similarity registration (shift, rotation including quarter turns,
+  scale/DPI) with measured residuals and an explicit reliability verdict, plus
+  manual alignment from control points (CLI).
+- Deterministic raster comparison with tolerance-based differencing, grouping,
+  move candidates, coverage-aware reporting and evidence layers.
+- A Tauri 2 desktop workspace: overlay, side-by-side, swipe, blink, original,
+  revised, changes-only and heatmap views; change list, filters, search,
+  review states, comments and JSON/CSV export.
+- A CLI for inspection, comparison, synthetic fixtures and benchmarks.
+
+Not built yet: vector and text comparison, drawing-set/sheet matching, project
+files and persistence, PDF/XLSX reports, licensing, Windows installer
+verification. See `docs/KNOWN_LIMITATIONS.md`.
+
+## Build and run
+
+Requirements: Rust 1.80+, Node 20+, pnpm 10. On Linux the Tauri system
+libraries (`libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `librsvg2-dev`).
+
+```bash
+# Engine tests (release mode keeps the image tests fast)
+cargo test --release --workspace --exclude plandiff-desktop
+
+# CLI
+cargo run --release -p plandiff-cli -- synth --seed 7 --out /tmp/pd
+cargo run --release -p plandiff-cli -- compare /tmp/pd/original.pdf /tmp/pd/revised.pdf --out /tmp/pd/result
+cargo run --release -p plandiff-cli -- eval --split holdout --pairs 20
+
+# Desktop app
+cd apps/desktop
+pnpm install
+pnpm test          # TypeScript unit tests
+pnpm tauri dev     # development window
+pnpm tauri build   # production bundle (Windows: NSIS/MSI)
+```
+
+## Repository layout
+
+| Path | Purpose |
+|---|---|
+| `crates/contracts` | Authoritative data contracts (change records, registration report, settings) |
+| `crates/image-processing` | Ink extraction, exact distance transform, morphology, components, warping |
+| `crates/document-import` | Format sniffing, PDF inspection and rendering, raster decoding, limits |
+| `crates/registration-engine` | Fourier-Mellin coarse search and point-to-line ICP refinement |
+| `crates/raster-diff` | Tolerance-based raster comparison, grouping, move candidates, layers |
+| `crates/application-core` | Pipeline orchestration, cancellation, report export |
+| `crates/synthetic-revisions` | Seeded floor-plan generator with exact ground truth (raster and PDF) |
+| `crates/evaluation` | Benchmark scenarios and metrics |
+| `crates/plandiff-cli` | `plandiff` command-line tool |
+| `apps/desktop` | Tauri 2 + React + TypeScript workspace |
+| `docs` | Requirements, architecture, specifications, ledger |
+| `.claude/skills` | Repository-local engineering skills |
+
+## License
+
+Proprietary, (c) VELQOR. Third-party components are listed in
+`docs/LICENSE_AUDIT.md`.

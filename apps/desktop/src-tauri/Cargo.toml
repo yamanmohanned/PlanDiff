@@ -1,0 +1,23 @@
+[package]
+name = "plandiff-desktop"
+description = "PlanDiff desktop application (Tauri 2)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "plandiff_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+plandiff-contracts.workspace = true
+plandiff-core.workspace = true
+plandiff-raster-diff.workspace = true
+plandiff-import.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
