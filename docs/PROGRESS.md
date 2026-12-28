@@ -33,6 +33,7 @@ Resume from here. Keep entries short and evidence-based.
 | `pnpm test` / `pnpm build` | 14 passed / OK |
 | Rebuilt evidence vs saved records (A1 and fixture) | Identical ids, categories and bounds |
 | Real window on Linux (Xvfb) | Screenshot `docs/images/project-reopened-linux.png`. Compared, reviewed, saved; killed the process after autosave; restart offered recovery; recovered decisions; saved (`.bak` created, recovery removed); close with a pending change asked to save; reopened from the file argument with all decisions |
+| GitHub CI run 52392949918 (commit 6b7df06) | All jobs passed: engine tests, Ubuntu desktop build, Windows desktop build and unsigned bundle |
 | Save / open timings | A1 pair: 3 ms / under 1 ms; 20 A3 pairs (1 MB file): 10 ms / 2 ms; 2 x 60 MB documents: 859 ms / 364 ms. Reopen evidence rebuild for A1: 4.5 s. See `BENCHMARKS.md` |
 
 Not verified: Windows runtime (save dialogs, file association, recovery folder
