@@ -11,22 +11,27 @@ pub fn warp_similarity(
     dst_w: usize,
     dst_h: usize,
 ) -> (Gray, Mask) {
+    use rayon::prelude::*;
     let inv = src_to_dst.inverse();
     let mut out = Gray::new(dst_w, dst_h, 255);
     let mut cov = Mask::new(dst_w, dst_h);
-    for y in 0..dst_h {
-        // Incremental evaluation of the inverse transform along the row.
-        let p0 = inv.apply(Point::new(0.0, y as f64));
-        let (dx, dy) = (inv.a, inv.b);
-        for x in 0..dst_w {
-            let sx = p0.x + dx * x as f64;
-            let sy = p0.y + dy * x as f64;
-            if let Some(v) = src.sample(sx, sy) {
-                out.data[y * dst_w + x] = v.round() as u8;
-                cov.data[y * dst_w + x] = 1;
+    out.data
+        .par_chunks_mut(dst_w)
+        .zip(cov.data.par_chunks_mut(dst_w))
+        .enumerate()
+        .for_each(|(y, (orow, crow))| {
+            // Incremental evaluation of the inverse transform along the row.
+            let p0 = inv.apply(Point::new(0.0, y as f64));
+            let (dx, dy) = (inv.a, inv.b);
+            for x in 0..dst_w {
+                let sx = p0.x + dx * x as f64;
+                let sy = p0.y + dy * x as f64;
+                if let Some(v) = src.sample(sx, sy) {
+                    orow[x] = v.round() as u8;
+                    crow[x] = 1;
+                }
             }
-        }
-    }
+        });
     (out, cov)
 }
 

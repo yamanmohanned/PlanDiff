@@ -154,9 +154,10 @@ impl Gray {
                 smooth[ty * bw + tx] = m;
             }
         }
+        use rayon::prelude::*;
         let mut out = vec![255u8; self.w * self.h];
         let half = block as f64 / 2.0;
-        for y in 0..self.h {
+        out.par_chunks_mut(self.w).enumerate().for_each(|(y, row)| {
             let fy = ((y as f64 - half) / block as f64).clamp(0.0, (bh - 1) as f64);
             let y0 = fy.floor() as usize;
             let y1 = (y0 + 1).min(bh - 1);
@@ -170,9 +171,9 @@ impl Gray {
                     + smooth[y0 * bw + x1] as f64 * wx * (1.0 - wy)
                     + smooth[y1 * bw + x0] as f64 * (1.0 - wx) * wy
                     + smooth[y1 * bw + x1] as f64 * wx * wy;
-                out[y * self.w + x] = v.round() as u8;
+                row[x] = v.round() as u8;
             }
-        }
+        });
         out
     }
 }

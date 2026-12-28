@@ -1,0 +1,22 @@
+# Skills registry
+
+## Repository-local skills (authored here)
+
+| Skill | Path | Version | Licence | Status | Verification evidence |
+|---|---|---|---|---|---|
+| drawing-revision-review | `.claude/skills/drawing-revision-review/SKILL.md` | 0.1 | Proprietary | Active | Shaped fixtures (presentation vs design edits) and the "unrelated sheet" warning; eval shows 0 FP on presentation-only scenarios |
+| drawing-registration | `.claude/skills/drawing-registration/SKILL.md` | 0.1 | Proprietary | Active | Captures the point-to-line ICP and pixel-index fixes that took quarter-turn reliability from 67% to 100% (dev) |
+| raster-change-detection | `.claude/skills/raster-change-detection/SKILL.md` | 0.1 | Proprietary | Active | Captures tolerance/significance tuning; mandatory scenario tests pass |
+| tauri-desktop-security | `.claude/skills/tauri-desktop-security/SKILL.md` | 0.1 | Proprietary | Active | Capabilities limited to core + open/save dialogs; CSP; atomic export |
+
+## Environment inventory (inspected, not installed into the repo)
+
+The session environment offered general-purpose skills (e.g. Tauri testing,
+frontend design, engineering code review, PDF tooling). None were installed
+into this repository and none were loaded during this session, so none are
+claimed as used. No external skills were downloaded.
+
+## Gaps (to author when the work starts)
+
+Vector PDF/DXF geometry comparison, OCR and text diff, report engineering
+(PDF/XLSX), Windows packaging and signing, licensing, visual regression testing.

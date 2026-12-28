@@ -68,29 +68,22 @@ impl Mask {
     }
 
     fn separable(&self, r: usize, erode: bool) -> Mask {
+        use rayon::prelude::*;
         if r == 0 {
             return self.clone();
         }
         let (w, h) = (self.w, self.h);
+        let full = 2 * r + 1;
+        // Horizontal pass, rows in parallel, running window counts.
         let mut tmp = vec![0u8; w * h];
-        // Horizontal pass using running counts.
-        for y in 0..h {
-            let row = &self.data[y * w..(y + 1) * w];
+        tmp.par_chunks_mut(w).zip(self.data.par_chunks(w)).for_each(|(out, row)| {
             let mut count = 0usize;
-            // window [x-r, x+r]
-            for x in 0..=r.min(w - 1) {
-                count += row[x] as usize;
+            for &v in &row[..=r.min(w - 1)] {
+                count += v as usize;
             }
             for x in 0..w {
-                let lo = x.saturating_sub(r);
-                let hi = (x + r).min(w - 1);
-                let len = hi - lo + 1;
-                tmp[y * w + x] = if erode {
-                    // Out-of-bounds counts as background for erosion.
-                    (count == 2 * r + 1 || (count == len && len == 2 * r + 1)) as u8
-                } else {
-                    (count > 0) as u8
-                };
+                // Out-of-bounds pixels count as background for erosion.
+                out[x] = if erode { (count == full) as u8 } else { (count > 0) as u8 };
                 if x + r + 1 < w {
                     count += row[x + r + 1] as usize;
                 }
@@ -98,24 +91,29 @@ impl Mask {
                     count -= row[x - r] as usize;
                 }
             }
-        }
+        });
+        // Vertical pass: one running count per column, sweeping rows top to bottom
+        // so every access is contiguous.
         let mut out = vec![0u8; w * h];
-        for x in 0..w {
-            let mut count = 0usize;
-            for y in 0..=r.min(h - 1) {
-                count += tmp[y * w + x] as usize;
+        let mut count = vec![0u16; w];
+        for y in 0..=r.min(h - 1) {
+            for (c, &v) in count.iter_mut().zip(&tmp[y * w..(y + 1) * w]) {
+                *c += v as u16;
             }
-            for y in 0..h {
-                out[y * w + x] = if erode {
-                    (count == 2 * r + 1) as u8
-                } else {
-                    (count > 0) as u8
-                };
-                if y + r + 1 < h {
-                    count += tmp[(y + r + 1) * w + x] as usize;
+        }
+        for y in 0..h {
+            let o = &mut out[y * w..(y + 1) * w];
+            for x in 0..w {
+                o[x] = if erode { (count[x] as usize == full) as u8 } else { (count[x] > 0) as u8 };
+            }
+            if y + r + 1 < h {
+                for (c, &v) in count.iter_mut().zip(&tmp[(y + r + 1) * w..(y + r + 2) * w]) {
+                    *c += v as u16;
                 }
-                if y >= r {
-                    count -= tmp[(y - r) * w + x] as usize;
+            }
+            if y >= r {
+                for (c, &v) in count.iter_mut().zip(&tmp[(y - r) * w..(y - r + 1) * w]) {
+                    *c -= v as u16;
                 }
             }
         }

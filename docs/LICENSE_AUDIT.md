@@ -11,6 +11,7 @@ legal opinion.
 | hayro (+ hayro-*) | 0.10 | Apache-2.0 OR MIT | Pure-Rust PDF rasteriser, `forbid(unsafe_code)`, ~10M downloads; avoids AGPL MuPDF and native PDFium packaging |
 | image | 0.25 | MIT OR Apache-2.0 | PNG/JPEG/TIFF decoding with allocation limits |
 | rustfft | 6.4 | MIT OR Apache-2.0 | FFT for Fourier-Mellin and phase correlation |
+| rayon | 1.12 | MIT OR Apache-2.0 | Data-parallel distance transforms, morphology, warping |
 | tiny-skia | 0.11 | BSD-3-Clause | Anti-aliased rasteriser for synthetic fixtures only |
 | sha2, hex | 0.10 / 0.4 | MIT OR Apache-2.0 | Content hashes and stable ids |
 | serde, serde_json, thiserror, clap | 1 / 1 / 2 / 4 | MIT OR Apache-2.0 | Serialisation, errors, CLI |
@@ -19,7 +20,7 @@ legal opinion.
 | react, react-dom, zustand | 19.3 / 5.1 | MIT | UI |
 | @tauri-apps/api, plugin-dialog | 2.x | Apache-2.0 OR MIT | IPC bindings |
 
-## Whole Rust dependency tree (517 crates incl. build tools)
+## Whole Rust dependency tree (499 registry crates incl. build tools)
 
 Permissive except the following, which need attention:
 

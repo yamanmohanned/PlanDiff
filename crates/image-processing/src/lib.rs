@@ -21,13 +21,9 @@ pub use warp::warp_similarity;
 /// so that uneven paper tone, scan discoloration and dense hatching do not shift
 /// the threshold.
 pub fn ink_mask(gray: &Gray, contrast: u8) -> Mask {
+    use rayon::prelude::*;
     let bg = gray.background_estimate(16);
-    let mut m = Mask::new(gray.w, gray.h);
     let c = contrast as i16;
-    for i in 0..gray.data.len() {
-        if bg[i] as i16 - gray.data[i] as i16 >= c {
-            m.data[i] = 1;
-        }
-    }
-    m
+    let data = gray.data.par_iter().zip(bg.par_iter()).map(|(&p, &b)| (b as i16 - p as i16 >= c) as u8).collect();
+    Mask { w: gray.w, h: gray.h, data }
 }

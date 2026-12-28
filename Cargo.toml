@@ -33,6 +33,7 @@ rand = "0.8"
 rand_chacha = "0.3"
 hayro = "0.10"
 proptest = "1"
+rayon = "1.10"
 
 plandiff-contracts = { path = "crates/contracts" }
 plandiff-image = { path = "crates/image-processing" }

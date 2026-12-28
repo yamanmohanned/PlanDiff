@@ -86,45 +86,76 @@ fn dt1d(f: &[f32], d: &mut [f32], arg: &mut [usize], v: &mut [usize], z: &mut [f
     }
 }
 
-pub fn distance_transform(mask: &Mask) -> DistanceField {
-    let (w, h) = (mask.w, mask.h);
-    let mut dist2 = vec![INF; w * h];
-    let mut row_of = vec![0u32; w * h];
-    let n = w.max(h);
-    let mut f = vec![0f32; n];
-    let mut d = vec![0f32; n];
-    let mut arg = vec![0usize; n];
-    let mut v = vec![0usize; n];
-    let mut z = vec![0f32; n + 1];
-
-    // Pass 1: columns.
-    for x in 0..w {
-        for y in 0..h {
-            f[y] = if mask.data[y * w + x] != 0 { 0.0 } else { INF };
-        }
-        dt1d(&f[..h], &mut d[..h], &mut arg[..h], &mut v[..h], &mut z[..h + 1]);
-        for y in 0..h {
-            dist2[y * w + x] = d[y];
-            row_of[y * w + x] = arg[y] as u32;
-        }
-    }
-    // Pass 2: rows.
-    let mut nearest = vec![u32::MAX; w * h];
-    for y in 0..h {
-        f[..w].copy_from_slice(&dist2[y * w..(y + 1) * w]);
-        dt1d(&f[..w], &mut d[..w], &mut arg[..w], &mut v[..w], &mut z[..w + 1]);
-        for x in 0..w {
-            let i = y * w + x;
-            dist2[i] = d[x];
-            if d[x] < 1e19 {
-                let nx = arg[x];
-                let ny = row_of[y * w + nx] as usize;
-                nearest[i] = (ny * w + nx) as u32;
-            } else {
-                dist2[i] = INF;
+/// Blocked transpose of a `w x h` row-major buffer into `h x w`.
+fn transpose<T: Copy + Default + Send + Sync>(src: &[T], w: usize, h: usize) -> Vec<T> {
+    use rayon::prelude::*;
+    const B: usize = 64;
+    let mut dst = vec![T::default(); w * h];
+    // Each output row block (B source columns) is written by one task.
+    dst.par_chunks_mut(h * B).enumerate().for_each(|(bx, out)| {
+        let x0 = bx * B;
+        let x1 = (x0 + B).min(w);
+        for y0 in (0..h).step_by(B) {
+            let y1 = (y0 + B).min(h);
+            for x in x0..x1 {
+                let row = &mut out[(x - x0) * h..(x - x0 + 1) * h];
+                for y in y0..y1 {
+                    row[y] = src[y * w + x];
+                }
             }
         }
-    }
+    });
+    dst
+}
+
+pub fn distance_transform(mask: &Mask) -> DistanceField {
+    use rayon::prelude::*;
+    let (w, h) = (mask.w, mask.h);
+    // Pass 1 along columns, done on the transposed mask so memory is contiguous.
+    let mt = transpose(&mask.data, w, h);
+    let mut d1t = vec![0f32; w * h];
+    let mut arg1t = vec![0u32; w * h];
+    d1t.par_chunks_mut(h)
+        .zip(arg1t.par_chunks_mut(h))
+        .zip(mt.par_chunks(h))
+        .for_each_init(
+            || (vec![0f32; h], vec![0usize; h], vec![0usize; h], vec![0f32; h + 1]),
+            |(f, arg, v, z), ((dcol, acol), mcol)| {
+                for y in 0..h {
+                    f[y] = if mcol[y] != 0 { 0.0 } else { INF };
+                }
+                dt1d(f, dcol, arg, v, z);
+                for y in 0..h {
+                    acol[y] = arg[y] as u32;
+                }
+            },
+        );
+    let d1 = transpose(&d1t, h, w);
+    let row_of = transpose(&arg1t, h, w);
+    drop((d1t, arg1t, mt));
+    // Pass 2 along rows.
+    let mut dist2 = vec![0f32; w * h];
+    let mut nearest = vec![u32::MAX; w * h];
+    dist2
+        .par_chunks_mut(w)
+        .zip(nearest.par_chunks_mut(w))
+        .enumerate()
+        .for_each_init(
+            || (vec![0usize; w], vec![0usize; w], vec![0f32; w + 1]),
+            |(arg, v, z), (y, (drow, nrow))| {
+                let f = &d1[y * w..(y + 1) * w];
+                dt1d(f, drow, arg, v, z);
+                for x in 0..w {
+                    if drow[x] < 1e19 {
+                        let nx = arg[x];
+                        let ny = row_of[y * w + nx] as usize;
+                        nrow[x] = (ny * w + nx) as u32;
+                    } else {
+                        drow[x] = INF;
+                    }
+                }
+            },
+        );
     DistanceField { w, h, dist2, nearest }
 }
 

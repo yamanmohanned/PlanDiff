@@ -1,0 +1,100 @@
+# Benchmarks
+
+All numbers below were measured on 2026-12-28 in a cloud Linux container
+(4 vCPU Intel Xeon @ 2.80 GHz, 15 GB RAM), release build, engine code of the
+commit that added this file. They are **synthetic** results; real-world
+validation has not been done (see `KNOWN_LIMITATIONS.md`).
+
+## Accuracy: holdout split (reported numbers)
+
+Command: `cargo run --release -p plandiff-cli -- eval --split holdout --pairs 20 --threads 4`
+(raw output: `tests/benchmarks/2026-12-28-holdout.json`). Seeds 10001 and up;
+never used for tuning. A4-landscape sheets at 150 DPI (1754 x 1240 px), 5 design
+changes per changed pair (walls added/removed/moved, furniture added/removed,
+dimension values, room labels, revision letter).
+
+| Scenario | Data | Pairs | Truth | Pred | Precision | Recall | F1 | FP | Moves flagged | Median loc. err (px) | Median reg. err (px) | Max reg. err (px) | Reliable | Flagged | Mean time (ms) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| identical (self-compare) | Synthetic | 20 | 0 | 0 | 100.0% | n/a | n/a | 0 | - | n/a | 0.00 | 0.00 | 100% | 0% | 1152 |
+| clean changes | Synthetic | 20 | 100 | 106 | 100.0% | 97.0% | 98.5% | 0 | 12/12 | 9.2 | 0.00 | 0.00 | 100% | 0% | 2644 |
+| DPI 150 vs 200 only | Synthetic | 20 | 0 | 0 | 100.0% | n/a | n/a | 0 | - | n/a | 0.19 | 0.29 | 100% | 0% | 3291 |
+| rotation + shift only | Synthetic | 20 | 0 | 0 | 100.0% | n/a | n/a | 0 | - | n/a | 0.03 | 0.07 | 100% | 65% | 2412 |
+| line weight x1.4 only | Synthetic | 20 | 0 | 0 | 100.0% | n/a | n/a | 0 | - | n/a | 0.00 | 0.00 | 100% | 0% | 2618 |
+| changes + rotation/shift/DPI | Synthetic | 20 | 100 | 109 | 99.1% | 97.0% | 98.0% | 1 | 11/13 | 0.7 | 0.08 | 0.22 | 100% | 55% | 3339 |
+| changes + 90 deg turn | Synthetic | 20 | 100 | 106 | 100.0% | 97.0% | 98.5% | 0 | 16/16 | 3.5 | 0.00 | 0.00 | 100% | 0% | 2589 |
+| changes + 25% crop | Synthetic | 20 | 89 | 98 | 100.0% | 100.0% | 100.0% | 0 | 11/11 | 0.7 | 0.00 | 0.00 | 100% | 100% | 2121 |
+| changes + simulated scan | Degraded | 20 | 100 | 107 | 100.0% | 93.0% | 96.4% | 0 | 20/20 | 10.6 | 0.03 | 0.37 | 100% | 100% | 2622 |
+| changes, vector PDF import | CleanVectorPdf | 20 | 100 | 109 | 100.0% | 97.0% | 98.5% | 0 | 18/19 | 3.8 | 0.00 | 0.00 | 100% | 0% | 2700 |
+| unrelated content | Synthetic | 20 | 0 | 1785 | 0.0% | n/a | n/a | 1785 | - | n/a | n/a | n/a | 0% | 100% | 2440 |
+
+
+### Against the M4 targets
+
+| Target (clean, defined fixtures) | Result |
+|---|---|
+| Precision >= 95% | Met on every scenario with changes (99.1% to 100%) |
+| Recall >= 95% | Met on clean (97.0%), transformed (97.0%), 90 deg turn (97.0%), crop (100%), vector PDF (97.0%) |
+| Median registration residual <= 1.5 px at 150 DPI | Met: worst scenario median error 0.19 px, worst single pair 0.37 px (against exact truth) |
+| Zero false changes on presentation-only pairs | Met: 0 reported changes on 80 identical/DPI/rotation/line-weight pairs |
+| Degraded (simulated scan) | Reported separately: precision 100%, recall **93.0%** (below 95%) |
+
+**All 19 missed changes in the holdout run were inspected and every one is a
+single-digit edit of a dimension string** (8 -> 6, 8 -> 9, 8 -> 5 in 2 mm text),
+where the new glyph's strokes stay within ~2.6 px of the old one at 150 DPI. The
+generator happens to write dimension values that all contain an 8 at that
+position, which makes this case more frequent than in real drawings. The single false positive is a 2 px wide
+sliver along a line in a rotated + rescaled pair. See `KNOWN_LIMITATIONS.md`.
+
+"Unrelated content" pairs (a drawing against a non-drawing raster) are all
+flagged Unreliable and non-authoritative; their detections are not counted as
+results. "Flagged" counts pairs with any warning (coverage below 90%, content
+outside the common area, alignment quality).
+
+"Moves flagged" counts moved walls whose detection includes a Moved (candidate)
+record.
+
+## Accuracy: development split
+
+Command: `... eval --split dev --pairs 10` (seeds 1 and up, used for tuning).
+
+| Scenario | Data | Pairs | Truth | Pred | Precision | Recall | F1 | FP | Moves flagged | Median loc. err (px) | Median reg. err (px) | Max reg. err (px) | Reliable | Flagged | Mean time (ms) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| identical (self-compare) | Synthetic | 10 | 0 | 0 | 100.0% | n/a | n/a | 0 | - | n/a | 0.00 | 0.00 | 100% | 0% | 1162 |
+| clean changes | Synthetic | 10 | 50 | 54 | 100.0% | 98.0% | 99.0% | 0 | 7/7 | 2.8 | 0.00 | 0.00 | 100% | 0% | 2508 |
+| DPI 150 vs 200 only | Synthetic | 10 | 0 | 0 | 100.0% | n/a | n/a | 0 | - | n/a | 0.17 | 0.27 | 100% | 0% | 3163 |
+| rotation + shift only | Synthetic | 10 | 0 | 0 | 100.0% | n/a | n/a | 0 | - | n/a | 0.02 | 0.05 | 100% | 80% | 2505 |
+| line weight x1.4 only | Synthetic | 10 | 0 | 0 | 100.0% | n/a | n/a | 0 | - | n/a | 0.00 | 0.00 | 100% | 0% | 2672 |
+| changes + rotation/shift/DPI | Synthetic | 10 | 50 | 54 | 100.0% | 100.0% | 100.0% | 0 | 2/4 | 1.9 | 0.08 | 0.12 | 100% | 70% | 3844 |
+| changes + 90 deg turn | Synthetic | 10 | 50 | 52 | 100.0% | 92.0% | 95.8% | 0 | 6/7 | 3.0 | 0.00 | 0.00 | 100% | 0% | 2961 |
+| changes + 25% crop | Synthetic | 10 | 45 | 50 | 100.0% | 100.0% | 100.0% | 0 | 6/7 | 1.0 | 0.00 | 0.00 | 100% | 100% | 2359 |
+| changes + simulated scan | Degraded | 10 | 50 | 57 | 100.0% | 100.0% | 100.0% | 0 | 10/10 | 2.7 | 0.03 | 0.07 | 100% | 100% | 2689 |
+| changes, vector PDF import | CleanVectorPdf | 10 | 50 | 55 | 100.0% | 100.0% | 100.0% | 0 | 7/7 | 3.0 | 0.00 | 0.00 | 100% | 0% | 2706 |
+| unrelated content | Synthetic | 10 | 0 | 889 | 0.0% | n/a | n/a | 889 | - | n/a | n/a | n/a | 0% | 100% | 2584 |
+
+
+## Performance
+
+Mean time per pair in the tables is wall time with 4 pairs running concurrently
+on 4 vCPU (so each pair also competes for the rayon pool); it is not a
+single-run latency.
+
+Single runs, A1 sheet at 150 DPI (4967 x 3508 px, 17.4 MP), CLI
+`plandiff compare original.pdf revised.pdf` on vector PDFs from
+`plandiff synth --seed 30001 --width 4967 --height 3508`:
+
+| Build | Import (2 PDFs) | Registration | Comparison | Total | Peak RSS |
+|---|---|---|---|---|---|
+| Before parallel primitives (commit 6ebbc2a) | 0.55 s | 10.5 s | 14.3 s | 25.4 s | not measured |
+| After (this commit), 3 runs | 0.39 to 0.40 s | 2.37 to 2.72 s | 2.59 to 2.89 s | 5.45 to 6.02 s | 803 MB |
+
+A1 raster pair with presentation change (revised at 200 DPI, 6623 x 4677 px,
+rotated 1.3 deg, shifted): registration 2.7 to 2.8 s, comparison 3.8 to 3.9 s,
+total 6.6 to 6.7 s; 6 of 6 truth changes detected, 8 records reported.
+
+Primitive timings on the A1 raster, before -> after: ink mask 497 -> 166 ms,
+3x3 erosion 630 -> 51 ms, exact distance transform 1666 -> 309 ms, disk dilation
+1504 -> 290 ms, warp 416 -> 112 ms.
+
+Not yet measured: A0 sheets, 300 DPI, multi-page sets, p95 latency, viewport
+frame rate. There is no documented reference machine yet; the container above is
+not one.
