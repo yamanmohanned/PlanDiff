@@ -87,19 +87,60 @@ pub fn compare_files(
     progress(Stage::ImportOriginal);
     let name = |p: &Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "document".into());
     let bytes_a = plandiff_import::read_source(original, &limits)?;
-    let a = plandiff_import::import_page_bytes(&bytes_a, &name(original), original_page, settings.render_dpi, &limits)?;
+    cancel.check()?;
+    let bytes_b = plandiff_import::read_source(revised, &limits)?;
+    let read_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    let mut c = compare_bytes(
+        SourceBytes { bytes: &bytes_a, file_name: &name(original), page: original_page },
+        SourceBytes { bytes: &bytes_b, file_name: &name(revised), page: revised_page },
+        settings,
+        cancel,
+        progress,
+    )?;
+    c.result.timings.import_ms += read_ms;
+    c.result.timings.total_ms += read_ms;
+    Ok(c)
+}
+
+/// One source document already in memory (read from disk, or embedded in a
+/// project file), plus the page to compare.
+#[derive(Clone, Copy)]
+pub struct SourceBytes<'a> {
+    pub bytes: &'a [u8],
+    /// File name only; it becomes the revision label and `SourceRef.file_name`.
+    pub file_name: &'a str,
+    pub page: u32,
+}
+
+/// Compare two in-memory sources. Same pipeline and limits as [`compare_files`];
+/// used to reopen projects from their embedded documents.
+pub fn compare_bytes(
+    original: SourceBytes<'_>,
+    revised: SourceBytes<'_>,
+    settings: &ComparisonSettings,
+    cancel: &CancelToken,
+    progress: &dyn Fn(Stage),
+) -> Result<Comparison, CoreError> {
+    let limits = ImportLimits::default();
+    for s in [&original, &revised] {
+        if s.bytes.len() as u64 > limits.max_file_bytes {
+            return Err(ImportError::TooLarge { size: s.bytes.len() as u64, limit: limits.max_file_bytes }.into());
+        }
+    }
+    let t0 = Instant::now();
+    progress(Stage::ImportOriginal);
+    let a = plandiff_import::import_page_bytes(original.bytes, original.file_name, original.page, settings.render_dpi, &limits)?;
     cancel.check()?;
     progress(Stage::ImportRevised);
-    let bytes_b = plandiff_import::read_source(revised, &limits)?;
-    let b = plandiff_import::import_page_bytes(&bytes_b, &name(revised), revised_page, settings.render_dpi, &limits)?;
+    let b = plandiff_import::import_page_bytes(revised.bytes, revised.file_name, revised.page, settings.render_dpi, &limits)?;
     cancel.check()?;
     // Native content is extracted only when both sides are PDFs.
     let native = if (settings.vector_compare || settings.text_compare)
         && a.source.format == contracts::SourceFormat::Pdf
         && b.source.format == contracts::SourceFormat::Pdf
     {
-        let ca = plandiff_import::extract_page_content(&bytes_a, original_page, settings.render_dpi, &limits);
-        let cb = plandiff_import::extract_page_content(&bytes_b, revised_page, settings.render_dpi, &limits);
+        let ca = plandiff_import::extract_page_content(original.bytes, original.page, settings.render_dpi, &limits);
+        let cb = plandiff_import::extract_page_content(revised.bytes, revised.page, settings.render_dpi, &limits);
         match (ca, cb) {
             (Ok(ca), Ok(cb)) => Native::Both(ca, cb),
             _ => Native::Failed,
@@ -107,7 +148,6 @@ pub fn compare_files(
     } else {
         Native::NotPdf
     };
-    drop((bytes_a, bytes_b));
     cancel.check()?;
     let import_ms = t0.elapsed().as_secs_f64() * 1000.0;
     let mut c = compare_pages_with_native(a, b, native, settings, cancel, progress)?;

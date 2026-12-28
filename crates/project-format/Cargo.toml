@@ -1,0 +1,17 @@
+[package]
+name = "plandiff-project"
+description = "Versioned PlanDiff project file (SQLite): embedded sources, comparisons, change records with review history; atomic save, backup, integrity checks, migrations."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+plandiff-contracts.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+rusqlite = { version = "0.44", features = ["bundled"] }
+
+[dev-dependencies]
+plandiff-core.workspace = true
+plandiff-synth.workspace = true
