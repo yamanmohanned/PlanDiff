@@ -1,4 +1,4 @@
-import { api, pickSavePath } from "../api";
+import { api, pickSavePath, type ReportFormat } from "../api";
 import { useStore, VIEW_MODES } from "../state/store";
 
 const STAGE_LABEL: Record<string, string> = {
@@ -11,15 +11,23 @@ const STAGE_LABEL: Record<string, string> = {
 };
 
 export function Toolbar() {
-  const { original, revised, phase, stage, run, cancel, result, mode, setMode, theme, toggleTheme, changeOpacity, setChangeOpacity, project, saving } = useStore();
+  const { original, revised, phase, stage, run, cancel, result, mode, setMode, theme, toggleTheme, changeOpacity, setChangeOpacity, project, saving, exporting } = useStore();
   const { newProject, openProject, saveProject } = useStore.getState();
   const busy = phase === "running" || saving;
   const hasWork = (project?.comparisons.length ?? 0) > 0;
-  const exportAs = async (format: "json" | "csv") => {
+  const exportAs = async (format: ReportFormat) => {
     if (!result) return;
-    const base = `${result.revised.file_name.replace(/\.[^.]+$/, "")}-changes.${format}`;
+    const base = `${result.revised.file_name.replace(/\.[^.]+$/, "")}-${format === "csv" || format === "json" ? "changes" : "report"}.${format}`;
     const path = await pickSavePath(base, format);
-    if (path) await api.exportReport(result.comparison_id, path, format);
+    if (!path) return;
+    useStore.setState({ exporting: format });
+    try {
+      await api.exportReport(result.comparison_id, path, format);
+    } catch (e) {
+      useStore.setState({ error: `The report was not saved: ${String(e)}` });
+    } finally {
+      useStore.setState({ exporting: null });
+    }
   };
   return (
     <header className="toolbar">
@@ -61,9 +69,11 @@ export function Toolbar() {
       )}
       <div className="tb-group right">
         <button className="btn ghost" disabled={!result} onClick={() => window.dispatchEvent(new Event("plandiff-fit"))} title="Fit page (F)">Fit</button>
-        <span className="tb-label">Export</span>
-        <button className="btn ghost" disabled={!result} onClick={() => void exportAs("csv")} title="Export the change list as CSV">CSV</button>
-        <button className="btn ghost" disabled={!result} onClick={() => void exportAs("json")} title="Export the comparison as JSON">JSON</button>
+        <span className="tb-label">{exporting ? "Exporting…" : "Export"}</span>
+        <button className="btn ghost" disabled={!result || !!exporting} onClick={() => void exportAs("pdf")} title="PDF report with the sheet, the change list and the review history">PDF</button>
+        <button className="btn ghost" disabled={!result || !!exporting} onClick={() => void exportAs("xlsx")} title="Excel workbook: summary, changes and review history">Excel</button>
+        <button className="btn ghost" disabled={!result || !!exporting} onClick={() => void exportAs("csv")} title="Export the change list as CSV">CSV</button>
+        <button className="btn ghost" disabled={!result || !!exporting} onClick={() => void exportAs("json")} title="Export the comparison as JSON">JSON</button>
         <button className="btn ghost icon" onClick={toggleTheme} aria-label="Toggle theme" title="Toggle light/dark theme">{theme === "dark" ? "☀" : "☾"}</button>
       </div>
     </header>

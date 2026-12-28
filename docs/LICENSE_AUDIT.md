@@ -17,11 +17,14 @@ legal opinion.
 | serde, serde_json, thiserror, clap | 1 / 1 / 2 / 4 | MIT OR Apache-2.0 | Serialisation, errors, CLI |
 | rand, rand_chacha | 0.8 / 0.3 | MIT OR Apache-2.0 | Seeded fixtures (not used in the shipped engine) |
 | rusqlite (bundles SQLite 3.55.0 via libsqlite3-sys) | 0.44 / 0.41 | MIT; SQLite itself is public domain | Project file (M8); bundled so no system SQLite is needed on Windows |
+| pdf-writer | 0.16 | MIT OR Apache-2.0 | PDF report writer (typst project); standard fonts only, no native code |
+| rust_xlsxwriter | 0.107 | MIT OR Apache-2.0 | Excel report writer |
+| calamine | 0.41 | MIT | Reads Excel reports back for validation |
 | tauri, tauri-build, tauri-plugin-dialog | 2.x | Apache-2.0 OR MIT | Desktop shell |
 | react, react-dom, zustand | 19.3 / 5.1 | MIT | UI |
 | @tauri-apps/api, plugin-dialog | 2.x | Apache-2.0 OR MIT | IPC bindings |
 
-## Whole Rust dependency tree (507 registry crates incl. build tools, after M8)
+## Whole Rust dependency tree (526 registry crates incl. build tools, after M8 reports)
 
 Permissive except the following, which need attention:
 

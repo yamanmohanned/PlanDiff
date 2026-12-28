@@ -2,6 +2,46 @@
 
 Resume from here. Keep entries short and evidence-based.
 
+## 2026-12-28 (late night): M8 part 2, reports and review history (branch `feature/m8-reports-history`)
+
+**Base:** `feature/m8-project-persistence` at 4a51f7b. Started on Yaman's
+request "Reports and history". Same environment and single model as below.
+
+### Implemented
+
+- `crates/report-engine` (`plandiff-report`): PDF report (A4 landscape: project,
+  documents with SHA-256, alignment, summary by category and status, warnings,
+  the revised sheet with numbered change markers, change table, review history,
+  disclaimer) and Excel workbook (Summary, Changes, Review history sheets).
+- Validators read every report back: PDF text through our own PDF extractor
+  (rows matched by baseline), Excel through `calamine` (exact values).
+- Desktop: PDF and Excel export buttons; every export (PDF, Excel, CSV, JSON)
+  is validated before it is written and refused if the check fails; report
+  author and "include dismissed changes" from the project settings; History
+  tab (all decisions and comments, newest first, reviewer filter); times in
+  the Inspector history.
+- Fixed a layout bug where the wider toolbar pushed the right panel off screen.
+
+### Verified results
+
+| Check | Result |
+|---|---|
+| `cargo test --release --workspace --exclude plandiff-desktop` | 78 passed, 0 failed (10 new report tests) |
+| `pnpm test` / `pnpm build` | 16 passed / OK |
+| Real window on Linux (Xvfb) | Screenshots `docs/images/history-tab-linux.png`, `docs/images/report-pdf-changes-page.png`. History tab lists the saved project's decisions; PDF (47 KB) and Excel (9 KB) exported from the app, each validated before writing |
+| Independent readers | LibreOffice opened the app's PDF and converted the workbook to CSV with the same ids, statuses, coordinates and history |
+| Report timings (release) | A1 pair, 6 changes: PDF 0.30 s incl. sheet image (80 KB), validate 6 ms; Excel 3 ms, validate 0.5 ms. Demo pair, 7 changes: PDF 24 ms (49 KB) |
+
+Not verified: Windows runtime, Excel itself (only LibreOffice and calamine),
+Arabic text in PDF (prints as `?` by design for now).
+
+### Next actions
+
+1. Owner review of the four stacked branches.
+2. Embedded font with shaping for Arabic/RTL text in PDF reports.
+3. Sheet matching for multi-page sets (scenario 11).
+4. M7 workspace polish; tiled rendering for A0.
+
 ## 2026-12-28 (night): M8 part 1, project persistence (branch `feature/m8-project-persistence`)
 
 **Base:** `feature/m5-vector-text-fusion` at 6071249. Started on Yaman's request

@@ -62,6 +62,8 @@ interface State {
   /** Pending unsaved-changes question, answered through `answerUnsaved`. */
   unsavedPrompt: { action: string; resolve: (c: UnsavedChoice) => void } | null;
   saving: boolean;
+  /** Report format being written, while an export runs. */
+  exporting: string | null;
   refreshProject: () => Promise<void>;
   askUnsaved: (action: string) => Promise<boolean>;
   answerUnsaved: (c: UnsavedChoice) => void;
@@ -174,6 +176,7 @@ export const useStore = create<State>((set, get) => ({
   recovery: [],
   unsavedPrompt: null,
   saving: false,
+  exporting: null,
   refreshProject: async () => set({ project: await api.projectInfo() }),
   askUnsaved: async (action) => {
     const p = get().project;

@@ -5,6 +5,20 @@ All numbers below were measured on 2026-12-28 in a cloud Linux container
 commit that added this file. They are **synthetic** results; real-world
 validation has not been done (see `KNOWN_LIMITATIONS.md`).
 
+## M8 reports (2026-12-28, Linux container, release build)
+
+Single runs of a throwaway harness (not in the repo); each report is validated
+after it is written, as the app does.
+
+| Comparison | Changes | PDF write | PDF size | PDF validate | Excel write | Excel size | Excel validate |
+|---|---|---|---|---|---|---|---|
+| A1 vector PDF pair, with sheet image | 6 | 303 ms | 80 KB | 6 ms | 3 ms | 8 KB | 0.5 ms |
+| Demo pair (A3), with sheet image | 7 | 24 ms | 49 KB | 5 ms | 1 ms | 8 KB | 0.3 ms |
+
+Most of the A1 PDF time is resizing the overlay image to 2400 px and
+compressing it. The 240-change pagination test (8+ pages) validates in the
+test suite.
+
 ## M8 project persistence (2026-12-28, Linux container, release build)
 
 Measured by a throwaway harness (not in the repo) calling `plandiff_project::save`

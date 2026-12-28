@@ -3,6 +3,10 @@ import type {
   ReportSettings, ReviewStatus,
 } from "./contracts";
 
+export type ReportFormat = "pdf" | "xlsx" | "csv" | "json";
+
+const REPORT_FILTER: Record<ReportFormat, string> = { pdf: "PDF report", xlsx: "Excel workbook", csv: "CSV", json: "JSON" };
+
 export type LayerName = "original" | "revised" | "overlay" | "changes" | "heatmap";
 
 export function isTauri(): boolean {
@@ -28,7 +32,7 @@ export const api = {
   },
   review: (update: { comparisonId: string; changeId: string; reviewer: string; status?: ReviewStatus; comment?: string }) =>
     invoke<ChangeRecord>("set_review", { update }),
-  exportReport: (comparisonId: string, path: string, format: "json" | "csv") =>
+  exportReport: (comparisonId: string, path: string, format: ReportFormat) =>
     invoke<void>("export_report", { comparisonId, path, format }),
   projectInfo: () => invoke<ProjectInfo>("project_info"),
   newProject: () => invoke<ProjectInfo>("new_project"),
@@ -55,9 +59,9 @@ export async function pickFile(title: string): Promise<string | null> {
   return typeof r === "string" ? r : null;
 }
 
-export async function pickSavePath(defaultName: string, ext: "json" | "csv"): Promise<string | null> {
+export async function pickSavePath(defaultName: string, ext: ReportFormat): Promise<string | null> {
   const { save } = await import("@tauri-apps/plugin-dialog");
-  return save({ defaultPath: defaultName, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
+  return save({ defaultPath: defaultName, filters: [{ name: REPORT_FILTER[ext], extensions: [ext] }] });
 }
 
 export async function pickProjectToOpen(): Promise<string | null> {

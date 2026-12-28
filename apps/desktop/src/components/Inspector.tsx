@@ -1,3 +1,4 @@
+import { formatWhen } from "../state/history";
 import { useState } from "react";
 import { CATEGORY_LABEL, REVIEW_LABEL, type ReviewStatus } from "../contracts";
 import { useStore } from "../state/store";
@@ -57,7 +58,7 @@ export function Inspector() {
         {(c.comments.length > 0 || c.review_history.length > 0) && (
           <ul className="history">
             {c.comments.map((m, i) => <li key={`c${i}`}><b>{m.author}</b> {m.text}</li>)}
-            {c.review_history.map((h, i) => <li key={`h${i}`} className="muted">{h.author}: {REVIEW_LABEL[h.from]} → {REVIEW_LABEL[h.to]}</li>)}
+            {c.review_history.map((h, i) => <li key={`h${i}`} className="muted">{h.author}: {REVIEW_LABEL[h.from]} → {REVIEW_LABEL[h.to]} · {formatWhen(h.at_ms)}</li>)}
           </ul>
         )}
       </div>

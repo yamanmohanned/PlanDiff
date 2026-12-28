@@ -66,13 +66,22 @@ export function ProjectPanel() {
       {project.comparisons.length > 0 && (
         <details className="report-settings">
           <summary>Report settings</summary>
+          <label className="field">
+            Report author (printed on PDF and Excel reports)
+            <input
+              key={project.projectId}
+              defaultValue={project.report.author}
+              maxLength={80}
+              onBlur={(e) => { if (e.target.value.trim() !== project.report.author) void editProject({ report: { ...project.report, author: e.target.value } }); }}
+            />
+          </label>
           <label className="field-inline">
             <input
               type="checkbox"
               checked={project.report.include_dismissed}
               onChange={(e) => void editProject({ report: { ...project.report, include_dismissed: e.target.checked } })}
             />
-            Include dismissed changes in exports
+            Include dismissed changes in reports
           </label>
           <div className="muted small">Embedded drawings: {formatBytes(project.embeddedBytes)}</div>
         </details>

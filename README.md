@@ -73,6 +73,7 @@ pnpm tauri build   # production bundle (Windows: NSIS/MSI)
 | `crates/text-diff` | Native PDF text comparison with exact before/after values |
 | `crates/change-fusion` | Merges raster, vector and text evidence into one change list |
 | `crates/application-core` | Pipeline orchestration, cancellation, report export |
+| `crates/report-engine` | PDF and Excel reports and their validators, review history |
 | `crates/project-format` | `.plandiff` project file: SQLite, embedded documents, atomic save, integrity checks, migrations |
 | `crates/synthetic-revisions` | Seeded floor-plan generator with exact ground truth (raster and PDF) |
 | `crates/evaluation` | Benchmark scenarios and metrics |

@@ -259,8 +259,8 @@ pub fn set_review(state: State<'_, AppState>, update: ReviewUpdate) -> Result<Ch
     Ok(out)
 }
 
-/// Atomic write of a text file: temp file in the same directory, then rename.
-fn write_atomic(target: &Path, body: &str, ext: &str) -> Result<(), String> {
+/// Atomic write: temp file in the same directory, then rename.
+fn write_atomic(target: &Path, body: &[u8], ext: &str) -> Result<(), String> {
     let tmp = target.with_extension(format!("{ext}.tmp"));
     std::fs::write(&tmp, body).map_err(err)?;
     std::fs::rename(&tmp, target).map_err(|e| {
@@ -269,25 +269,61 @@ fn write_atomic(target: &Path, body: &str, ext: &str) -> Result<(), String> {
     })
 }
 
-/// Write the authoritative records to a user-chosen path (from the save dialog).
+/// Write a report of the authoritative records to a user-chosen path (from the
+/// save dialog). Every format is read back and checked against the records
+/// before anything is written; a report that fails the check is not saved.
 #[tauri::command]
-pub fn export_report(state: State<'_, AppState>, comparison_id: String, path: String, format: String) -> Result<(), String> {
-    let doc = state.doc.lock().map_err(err)?;
-    let mut r = doc.project.comparisons.iter().find(|c| c.comparison_id == comparison_id).ok_or("unknown comparison")?.clone();
-    if !doc.project.report.include_dismissed {
-        r.changes.retain(|c| c.review_status != ReviewStatus::Dismissed);
-    }
-    drop(doc);
-    let body = match format.as_str() {
-        "json" => report::to_json(&r),
-        "csv" => {
-            let csv = report::to_csv(&r);
-            report::validate_csv(&r, &csv)?;
-            csv
-        }
-        other => return Err(format!("unsupported report format {other}")),
+pub async fn export_report(state: State<'_, AppState>, comparison_id: String, path: String, format: String) -> Result<(), String> {
+    let (result, ctx) = {
+        let doc = state.doc.lock().map_err(err)?;
+        let r = doc.project.comparisons.iter().find(|c| c.comparison_id == comparison_id).ok_or("unknown comparison")?.clone();
+        let ctx = plandiff_report::ReportContext {
+            project_name: doc.project.meta.name.clone(),
+            author: doc.project.report.author.clone(),
+            include_dismissed: doc.project.report.include_dismissed,
+            generated_at_ms: now_ms(),
+        };
+        (r, ctx)
     };
-    write_atomic(&PathBuf::from(&path), &body, &format)
+    // The sheet image for the PDF comes from the loaded evidence, when there is any.
+    let overlay = if format == "pdf" {
+        let map = state.evidence.lock().map_err(err)?;
+        map.get(&comparison_id).map(|e| plandiff_raster_diff::render_overlay(&e.comparison.layers, &e.comparison.revised))
+    } else {
+        None
+    };
+    let target = PathBuf::from(&path);
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+        let body: Vec<u8> = match format.as_str() {
+            "json" | "csv" => {
+                let mut r = result.clone();
+                if !ctx.include_dismissed {
+                    r.changes.retain(|c| c.review_status != ReviewStatus::Dismissed);
+                }
+                if format == "json" {
+                    report::to_json(&r).into_bytes()
+                } else {
+                    let csv = report::to_csv(&r);
+                    report::validate_csv(&r, &csv)?;
+                    csv.into_bytes()
+                }
+            }
+            "pdf" => {
+                let pdf = plandiff_report::to_pdf(&result, &ctx, overlay.as_ref());
+                plandiff_report::validate_pdf(&result, &ctx, &pdf).map_err(|e| format!("the PDF report failed its check and was not saved: {e}"))?;
+                pdf
+            }
+            "xlsx" => {
+                let x = plandiff_report::to_xlsx(&result, &ctx)?;
+                plandiff_report::validate_xlsx(&result, &ctx, &x).map_err(|e| format!("the Excel report failed its check and was not saved: {e}"))?;
+                x
+            }
+            other => return Err(format!("unsupported report format {other}")),
+        };
+        write_atomic(&target, &body, &format)
+    })
+    .await
+    .map_err(err)?
 }
 
 // ---------------------------------------------------------------- projects
@@ -570,7 +606,7 @@ pub async fn autosave(app: AppHandle, state: State<'_, AppState>) -> Result<bool
     tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
         std::fs::create_dir_all(&dir).map_err(err)?;
         plandiff_project::save(&project, &dir.join(format!("{wid}.plandiff"))).map_err(err)?;
-        write_atomic(&dir.join(format!("{wid}.json")), &serde_json::to_string(&entry).map_err(err)?, "json")
+        write_atomic(&dir.join(format!("{wid}.json")), serde_json::to_string(&entry).map_err(err)?.as_bytes(), "json")
     })
     .await
     .map_err(err)??;

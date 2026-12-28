@@ -45,13 +45,23 @@
 - Projects embed the compared drawings, so a project is as large as its
   drawings. Project files are not encrypted; sharing a project shares the drawings.
 - Autosave copies unsaved work every 20 s, so a crash can lose up to 20 s.
-- No revision history browser or project-level diff between saves yet; the
-  only earlier version kept is the `.bak` of the previous save.
-- Report author is stored in the project but not yet printed (PDF/XLSX reports
-  are pending). "Include dismissed changes" applies to CSV and JSON exports.
+- Review history covers decisions and comments per comparison (History tab and
+  reports). There is no history of drawing revisions across a series (A, B, C)
+  and no diff between project saves; the only earlier save kept is the `.bak`.
+- "Include dismissed changes" applies to every export; change numbers in a
+  report stay those of the full comparison.
 - Re-running a comparison that already has review decisions keeps the saved
   records; to re-check it with a newer engine, remove it and compare again.
-- Exports: JSON and CSV only. PDF, XLSX, annotated PDF and snapshots are pending.
+- Exports: PDF report, Excel workbook, CSV and JSON. Annotated copies of the
+  original PDF and image snapshots are pending.
+- The PDF report uses the standard Helvetica font without embedding, so only
+  Latin text prints; other characters (for example Arabic comments) show as `?`
+  and the report says so. The Excel, CSV and JSON exports keep the exact text.
+  Arabic and right-to-left text in the PDF needs an embedded font with shaping.
+- The PDF sheet image is the overlay at up to 2400 px on its longer side; it
+  is for orientation, not for measuring. It is included only when the
+  comparison's drawings are loaded in the app.
+- Report times are printed in UTC.
 - Manual alignment is available in the CLI only, not in the UI.
 - No magnifier, measurement tool, layer controls or ignore-region drawing in the
   UI yet; the engine supports ignore regions.

@@ -44,6 +44,6 @@
 
 ## Planned subsystems
 
-`report-engine` (PDF/XLSX), `sheet-matching`, DXF import and OCR. Implemented
+`sheet-matching`, DXF import and OCR. Implemented
 since this list was written: `vector-diff`, `text-diff`, `change-fusion` (M5)
-and `project-format` (M8, see `PROJECT_FORMAT.md`). Each will consume and produce `contracts` types.
+`project-format` and `report-engine` (M8, see `PROJECT_FORMAT.md`). Each will consume and produce `contracts` types.

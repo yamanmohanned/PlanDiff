@@ -8,6 +8,8 @@ import { step, visibleChanges } from "./state/filters";
 import { useStore, VIEW_MODES } from "./state/store";
 import { AUTOSAVE_INTERVAL_MS, isProjectFile, projectTitle } from "./state/project";
 import { Dialogs } from "./components/Dialogs";
+import { HistoryPanel } from "./components/HistoryPanel";
+import { reviewHistory } from "./state/history";
 import { Viewer, type ViewerStatus } from "./viewer/Viewer";
 
 export function App() {
@@ -16,6 +18,8 @@ export function App() {
   const result = useStore((s) => s.result);
   const project = useStore((s) => s.project);
   const [status, setStatus] = useState<ViewerStatus>({ zoom: 1, cursor: null });
+  const [rightTab, setRightTab] = useState<"changes" | "history">("changes");
+  const historyCount = useMemo(() => (result ? reviewHistory(result.changes).length : 0), [result]);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
 
@@ -127,7 +131,13 @@ export function App() {
           {!isTauri() && <div className="toast">Running outside the desktop shell: file access is unavailable.</div>}
         </main>
         <aside className="panel right">
-          <ChangeList />
+          {result && (
+            <div className="panel-tabs" role="tablist" aria-label="Right panel">
+              <button role="tab" aria-selected={rightTab === "changes"} className={rightTab === "changes" ? "on" : ""} onClick={() => setRightTab("changes")}>Changes</button>
+              <button role="tab" aria-selected={rightTab === "history"} className={rightTab === "history" ? "on" : ""} onClick={() => setRightTab("history")}>History {historyCount > 0 ? `(${historyCount})` : ""}</button>
+            </div>
+          )}
+          {rightTab === "history" && result ? <HistoryPanel /> : <ChangeList />}
           <Inspector />
         </aside>
       </div>

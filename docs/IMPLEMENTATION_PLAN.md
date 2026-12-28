@@ -10,6 +10,6 @@
 | M5 | Vector, text, change fusion | Vector-equivalent geometry yields no changes; numeric dimension changes preserved | Done for PDF (DXF, layers, OCR pending) |
 | M6 | Optional semantic classification | Only if it beats rules on holdout | Not started |
 | M7 | Workspace polish (magnifier, measurement, layers, manual registration UI) | Visual review of real windows | Not started |
-| M8 | Review workflow persistence, revision history, PDF/XLSX reports | Review decisions survive reopen; report validation tests | Part 1 done: versioned SQLite project, atomic save, backup, corruption detection, migration, autosave and crash recovery, reopen with decisions (scenarios 13, 14). Pending: revision history UI, PDF/XLSX reports |
+| M8 | Review workflow persistence, revision history, PDF/XLSX reports | Review decisions survive reopen; report validation tests | Part 1 done: versioned SQLite project, atomic save, backup, corruption detection, migration, autosave and crash recovery, reopen with decisions (scenarios 13, 14). Part 2 done: PDF and Excel reports validated against the records on every export, review history in the app and reports. Pending: annotated PDF, snapshots, history across drawing revisions |
 | M9 | Real-world validation, security, performance | Licensed real revision pairs; fuzzing; A0/A1 benchmarks | Not started |
 | M10 | Windows packaging, licensing, docs, readiness | Clean Windows install verified; signed builds | Not started |

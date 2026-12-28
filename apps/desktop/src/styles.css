@@ -48,11 +48,11 @@ body { background: var(--bg); color: var(--text); font: 13px/1.4 var(--font); -w
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-.app { display: grid; grid-template-rows: 44px 1fr 26px; height: 100%; }
+.app { display: grid; grid-template-rows: 44px 1fr 26px; grid-template-columns: minmax(0, 1fr); height: 100%; }
 .body { display: grid; grid-template-columns: 272px 1fr 340px; min-height: 0; }
 
 /* Toolbar */
-.toolbar { display: flex; align-items: center; gap: 12px; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.toolbar { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--border); }
 .brand { display: flex; align-items: baseline; gap: 8px; padding-right: 8px; border-right: 1px solid var(--border); margin-right: 2px; }
 .brand .logo { width: 16px; height: 16px; align-self: center; border-radius: 4px; background: linear-gradient(135deg, var(--accent) 0 55%, transparent 55%), var(--surface-3); box-shadow: inset 0 0 0 1.5px var(--border-strong); }
 .brand .name { font-weight: 650; letter-spacing: 0.01em; }
@@ -60,7 +60,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tb-group { display: flex; align-items: center; gap: 6px; }
 .tb-group.right { margin-left: auto; }
 .modes { display: flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 2px; }
-.modes button { border: 0; background: transparent; padding: 4px 9px; border-radius: 4px; color: var(--text-2); cursor: pointer; white-space: nowrap; }
+.modes button { border: 0; background: transparent; padding: 4px 7px; border-radius: 4px; color: var(--text-2); cursor: pointer; white-space: nowrap; }
 .modes button:hover:not(:disabled) { color: var(--text); }
 .modes button.on { background: var(--surface-3); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong); }
 .modes button:disabled { opacity: 0.4; cursor: default; }
@@ -205,3 +205,9 @@ textarea { resize: vertical; }
 .notes-banner { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 40; max-width: min(760px, calc(100vw - 40px)); display: flex; gap: 10px; align-items: flex-start; padding: 8px 12px; background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3); }
 .notes-banner ul { margin: 0; padding-left: 16px; color: var(--text-2); font-size: 12.5px; }
 .tb-label { font-size: 11px; color: var(--text-3); margin-left: 4px; }
+.panel-tabs { display: flex; gap: 2px; padding: 8px 12px 0; border-bottom: 1px solid var(--border); }
+.panel-tabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-2); cursor: pointer; font-size: 12.5px; }
+.panel-tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+.history-panel { display: flex; flex-direction: column; min-height: 0; flex: 1; padding: 12px; }
+.history-panel .list li { align-items: flex-start; }
+.comment-text { color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
