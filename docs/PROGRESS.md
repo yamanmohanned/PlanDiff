@@ -35,12 +35,13 @@ Resume from here. Keep entries short and evidence-based.
 | Linux native build + real window (Xvfb) | Dimension change shown with before/after values (`docs/images/workspace-dimension-change-linux.png`) |
 | Holdout (20 pairs per scenario) | Vector PDFs: recall 100%, 0 FP, 46/46 exact text values; rewritten-geometry PDFs: 0 changes; raster-only: recall 96 to 99%, all 12 misses single-digit edits. See `BENCHMARKS.md` |
 | A1 vector PDF | 4.8 to 5.1 s total incl. 1.2 to 1.4 s vector/text/fusion; 866 MB peak |
+| GitHub CI run 52384965795 (commit 416507c) | All jobs passed: engine tests, Ubuntu desktop build, Windows desktop build and unsigned bundle |
 
 Not verified: Windows runtime/installation, real-world drawings, DXF, OCR.
 
 ### Next actions
 
-1. Check CI on this branch (Linux + Windows build).
+1. Owner review of this branch (stacked on `feature/m0-m4-foundation`).
 2. M8 persistence: SQLite project file with sources by hash, settings,
    registration, records and review history; reopen test (scenario 13).
 3. Sheet matching for multi-page sets (scenario 11).
