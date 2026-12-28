@@ -8,6 +8,8 @@ members = [
     "crates/raster-diff",
     "crates/synthetic-revisions",
     "crates/application-core",
+    "crates/evaluation",
+    "crates/plandiff-cli",
     # MEMBERS_TODO
 ]
 

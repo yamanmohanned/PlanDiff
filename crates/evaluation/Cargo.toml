@@ -1,0 +1,14 @@
+[package]
+name = "plandiff-eval"
+description = "Benchmark harness: scenario suites, ground-truth matching, precision/recall/registration metrics."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+plandiff-contracts.workspace = true
+plandiff-image.workspace = true
+plandiff-core.workspace = true
+plandiff-synth.workspace = true
+serde.workspace = true
+serde_json.workspace = true

@@ -41,74 +41,61 @@ impl Default for RegistrationOptions {
 pub struct Prepared {
     pub ink: Mask,
     pub edges: Mask,
-    /// Edge polarity per pixel: 0 = not an edge, 1..=4 = outward normal
-    /// pointing +x, +y, -x, -y. Used to reject matches between opposite
-    /// sides of the same stroke.
-    pub edge_class: Vec<u8>,
+    /// Outward normal angle per edge pixel, quantised to 0..=254 over
+    /// [-pi, pi); 255 = not an edge. Gives point-to-line residuals and rejects
+    /// matches between opposite sides of the same stroke.
+    pub edge_angle: Vec<u8>,
     pub edge_field: DistanceField,
 }
 
 pub fn prepare(gray: &Gray, ink_contrast: u8) -> Prepared {
     let ink = plandiff_image::ink_mask(gray, ink_contrast);
     let edges = ink.and_not(&ink.erode(1));
-    let edge_class = edge_classes(&ink, &edges);
+    let edge_angle = edge_angles(gray, &edges);
     let edge_field = distance_transform(&edges);
-    Prepared { ink, edges, edge_class, edge_field }
+    Prepared { ink, edges, edge_angle, edge_field }
 }
 
-fn edge_classes(ink: &Mask, edges: &Mask) -> Vec<u8> {
-    let (w, h) = (ink.w, ink.h);
-    let mut out = vec![0u8; w * h];
+pub const NO_ANGLE: u8 = 255;
+
+#[inline]
+pub fn decode_angle(q: u8) -> f64 {
+    (q as f64 + 0.5) / 255.0 * std::f64::consts::TAU - std::f64::consts::PI
+}
+
+#[inline]
+fn encode_angle(a: f64) -> u8 {
+    let u = (a + std::f64::consts::PI) / std::f64::consts::TAU;
+    ((u * 255.0).floor() as i64).clamp(0, 254) as u8
+}
+
+/// Sobel gradient direction (dark ink towards light paper) at edge pixels.
+fn edge_angles(gray: &Gray, edges: &Mask) -> Vec<u8> {
+    let (w, h) = (gray.w, gray.h);
+    let mut out = vec![NO_ANGLE; w * h];
+    let px = |x: isize, y: isize| gray.data[(y.clamp(0, h as isize - 1) as usize) * w + x.clamp(0, w as isize - 1) as usize] as i32;
     for y in 0..h {
         for x in 0..w {
             let i = y * w + x;
             if edges.data[i] == 0 {
                 continue;
             }
-            let bg = |xx: isize, yy: isize| {
-                xx < 0 || yy < 0 || xx >= w as isize || yy >= h as isize || ink.data[yy as usize * w + xx as usize] == 0
-            };
             let (xi, yi) = (x as isize, y as isize);
-            // Outward normal from the background side, weighted by sides.
-            let gx = bg(xi + 1, yi) as i32 - bg(xi - 1, yi) as i32;
-            let gy = bg(xi, yi + 1) as i32 - bg(xi, yi - 1) as i32;
-            out[i] = if gx == 0 && gy == 0 {
-                0
-            } else if gx.abs() >= gy.abs() {
-                if gx > 0 { 1 } else { 3 }
-            } else if gy > 0 {
-                2
-            } else {
-                4
-            };
-        }
-    }
-    out
-}
-
-fn downsample_classes(classes: &[u8], w: usize, h: usize, f: usize) -> Vec<u8> {
-    if f <= 1 {
-        return classes.to_vec();
-    }
-    let ow = w.div_ceil(f);
-    let oh = h.div_ceil(f);
-    let mut out = vec![0u8; ow * oh];
-    for y in 0..h {
-        for x in 0..w {
-            let c = classes[y * w + x];
-            if c != 0 {
-                out[(y / f) * ow + x / f] = c;
+            let gx = (px(xi + 1, yi - 1) + 2 * px(xi + 1, yi) + px(xi + 1, yi + 1)) - (px(xi - 1, yi - 1) + 2 * px(xi - 1, yi) + px(xi - 1, yi + 1));
+            let gy = (px(xi - 1, yi + 1) + 2 * px(xi, yi + 1) + px(xi + 1, yi + 1)) - (px(xi - 1, yi - 1) + 2 * px(xi, yi - 1) + px(xi + 1, yi - 1));
+            if gx != 0 || gy != 0 {
+                out[i] = encode_angle((gy as f64).atan2(gx as f64));
             }
         }
     }
     out
 }
 
-/// Sample edge points together with their polarity class.
-fn sample_classed(mask: &Mask, classes: &[u8], max_points: usize) -> (Vec<Point>, Vec<u8>) {
-    let pts = sample_points(mask, max_points);
-    let cls = pts.iter().map(|p| classes[p.y as usize * mask.w + p.x as usize]).collect();
-    (pts, cls)
+/// Sample edge points together with their normal angle.
+fn sample_with_angles(p: &Prepared, max_points: usize) -> (Vec<Point>, Vec<u8>) {
+    let pts = sample_points(&p.edges, max_points);
+    let ang = pts.iter().map(|q| p.edge_angle[q.y as usize * p.edges.w + q.x as usize]).collect();
+    (pts, ang)
 }
 
 /// Deterministic, spatially even subsample of set pixels.
@@ -283,7 +270,7 @@ fn coarse(a: &Gray, ink_a: &Mask, b: &Gray, ink_b: &Mask, n: usize) -> (Similari
         let (t, _) = fft.phase_correlate(&fft.forward(&warped), &fb);
         let tc = rs.then(&SimilarityTransform::translation(t.0, t.1));
         // A short coarse ICP polish makes candidate scores comparable.
-        let tc = refine(&pa, None, &icp::Target { field: &dfb, classes: None }, tc, Model::Similarity, 4.0, 1.5, 0.8, 12);
+        let tc = refine(&pa, None, &icp::Target { field: &dfb, angles: None }, tc, Model::Similarity, 4.0, 1.5, 12);
         let score = symmetric_score(&pa, &pb, &dfa, &dfb, &tc);
         if score > best.1 {
             best = (tc, score);
@@ -310,8 +297,8 @@ pub fn register_prepared(
     opts: &RegistrationOptions,
     manual: Option<SimilarityTransform>,
 ) -> RegistrationReport {
-    let (pts_a, cls_a) = sample_classed(&pa.edges, &pa.edge_class, opts.max_points);
-    let full_b = icp::Target { field: &pb.edge_field, classes: Some(&pb.edge_class) };
+    let (pts_a, ang_a) = sample_with_angles(pa, opts.max_points);
+    let full_b = icp::Target { field: &pb.edge_field, angles: Some(&pb.edge_angle) };
     let mut warnings = Vec::new();
     let finish = |t: SimilarityTransform, kind: TransformKind, method: &str, mut warnings: Vec<String>| {
         let st = alignment_stats(&pts_a, &pb.edge_field, &t, opts.inlier_distance_px);
@@ -378,21 +365,19 @@ pub fn register_prepared(
         warnings.push(format!("Coarse alignment found weak agreement ({:.0}%).", coarse_score * 100.0));
     }
 
-    // Multi-resolution trimmed ICP on ink boundaries.
+    // Multi-resolution point-to-line ICP on ink boundaries, on a Gaussian-free
+    // box pyramid of the greyscale sheets.
     let mut t = t0;
     for &f in &[4usize, 2] {
-        let ea = pa.edges.downsample_or(f);
-        let eb = pb.edges.downsample_or(f);
-        let field = distance_transform(&eb);
-        let ca = downsample_classes(&pa.edge_class, pa.edges.w, pa.edges.h, f);
-        let cb = downsample_classes(&pb.edge_class, pb.edges.w, pb.edges.h, f);
-        let (pts, cls) = sample_classed(&ea, &ca, opts.max_points / 2);
-        let target = icp::Target { field: &field, classes: Some(&cb) };
+        let la = prepare(&original.downsample(f), (opts.ink_contrast as f64 * 0.6) as u8);
+        let lb = prepare(&revised.downsample(f), (opts.ink_contrast as f64 * 0.6) as u8);
+        let (pts, ang) = sample_with_angles(&la, opts.max_points / 2);
+        let target = icp::Target { field: &lb.edge_field, angles: Some(&lb.edge_angle) };
         let tl = scale_frame(&t, f as f64);
-        let tl = refine(&pts, Some(&cls), &target, tl, Model::Similarity, 5.0, 1.5, 0.8, 25);
+        let tl = refine(&pts, Some(&ang), &target, tl, Model::Similarity, 6.0, 1.5, 25);
         t = scale_frame(&tl, 1.0 / f as f64);
     }
-    t = refine(&pts_a, Some(&cls_a), &full_b, t, Model::Similarity, 4.0, 1.0, 0.8, 30);
+    t = refine(&pts_a, Some(&ang_a), &full_b, t, Model::Similarity, 4.0, 1.0, 30);
     let sim = alignment_stats(&pts_a, &pb.edge_field, &t, opts.inlier_distance_px);
 
     // Least-flexible model: prefer translation when rotation/scale are negligible
@@ -400,7 +385,7 @@ pub fn register_prepared(
     let diag = ((original.w * original.w + original.h * original.h) as f64).sqrt();
     let rs_effect = ((t.scale() - 1.0).abs() + t.rotation_rad().abs()) * diag;
     if rs_effect < 0.25 {
-        let tt = refine(&pts_a, Some(&cls_a), &full_b, SimilarityTransform::translation(t.tx, t.ty), Model::Translation, 2.0, 1.0, 0.8, 15);
+        let tt = refine(&pts_a, Some(&ang_a), &full_b, SimilarityTransform::translation(t.tx, t.ty), Model::Translation, 2.0, 1.0, 15);
         let ts = alignment_stats(&pts_a, &pb.edge_field, &tt, opts.inlier_distance_px);
         if ts.median <= sim.median + 0.05 && ts.inlier_ratio >= sim.inlier_ratio - 0.01 {
             if tt.tx.abs() < 0.25 && tt.ty.abs() < 0.25 {

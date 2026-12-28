@@ -539,6 +539,9 @@ pub fn generate_pair(spec: &PairSpec) -> Pair {
     let stroke = if spec.presentation.stroke_scale > 0.0 { spec.presentation.stroke_scale } else { 1.0 };
     let mut revised = render::rasterize(&revised_scene, &t, w, h, stroke * t.scale() as f32);
     degrade(&mut revised, &spec.degradation, spec.seed);
+    // The rasterizer samples pixel centres at (i + 0.5); express the truth in
+    // the integer pixel-index convention used by every PlanDiff engine.
+    let to_index = SimilarityTransform::translation(0.5, 0.5).then(&t).then(&SimilarityTransform::translation(-0.5, -0.5));
     let frame = Rect::new(0.0, 0.0, w as f64, h as f64);
     let truth = truth_units
         .into_iter()
@@ -549,7 +552,7 @@ pub fn generate_pair(spec: &PairSpec) -> Pair {
             (vis.area() >= 0.5 * b.area()).then_some(TruthChange { kind, description, bounds: vis })
         })
         .collect();
-    Pair { original_scene, revised_scene, original, revised, truth_transform: t, truth }
+    Pair { original_scene, revised_scene, original, revised, truth_transform: to_index, truth }
 }
 
 #[cfg(test)]
