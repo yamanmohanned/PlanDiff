@@ -30,6 +30,7 @@ image (500 x 500 px coloured villa plan from a public page).
 | Real plan, 5 cases (see BENCHMARKS.md) | Before: 16 to 28 false changes when rotated; after: 0 false, all 5 edits found in every case |
 | `cargo test --release --workspace` | 104 passed, 0 failed (1 new) |
 | Dev and holdout benchmarks | Precision and recall unchanged |
+| GitHub CI run 52558855037 (commit 4b1473f) | All jobs passed: engine tests, Ubuntu desktop build, Windows desktop build and unsigned bundle |
 | Real window on Linux (Xvfb) | Real plan vs its edited, rotated copy: 6 changes, all on the edits; the low-resolution note shows |
 
 Trade-off, measured on six degraded synthetic pairs: false changes 208 to 5,
