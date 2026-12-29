@@ -5,6 +5,32 @@ All numbers below were measured on 2026-12-28 in a cloud Linux container
 commit that added this file. They are **synthetic** results; real-world
 validation has not been done (see `KNOWN_LIMITATIONS.md`).
 
+## Real plan, owner-supplied (2026-12-29, Linux container, release build)
+
+One real floor plan: a 500 x 500 px coloured JPEG of an Arabic villa (72 DPI
+metadata, light grey and pink room fills, thick walls, Arabic labels), sent by
+the owner from a public web page. Not in the repository. Revised copies made
+with `tests/realworld/make_revisions.py`: five edits (a new wall, a fixture
+area erased, a dimension label pasted over, a patch moved 12 px, a wall segment
+over a door opening), plus presentation changes (rotation, shift, 1.3x
+rescale, JPEG re-save). Scored with `tests/realworld/score.py`.
+
+| Case | Before (feature/sheet-matching) | After |
+|---|---|---|
+| Same plan, rotated 0.6 deg, shifted, JPEG 85 | 16 false changes | 0 |
+| Same plan, rotated -0.4 deg, 1.3x larger, JPEG 85 | 28 false changes | 0 |
+| Edited, re-saved only | 5/5 edits found, 3 false | 5/5, 0 false |
+| Edited, rotated and shifted | 5/5 found, 15 false | 5/5, 0 false |
+| Edited, rotated and 1.3x larger | 5/5 found, 27 false | 5/5, 0 false |
+
+Registration was reliable in every case (residual 0.00 / 1.00 px). Each
+comparison took 0.2 to 0.6 s. Synthetic guard for the same situation
+(`low_resolution_coloured_plans_keep_false_changes_rare`, six pairs): 208 false
+changes and 20/20 edits found before, 5 false and 13/20 after (missed: single
+digits and revision letters about 5 px tall at 72 DPI). The dev and holdout
+benchmark tables are unchanged in precision and recall (one scenario reports
+one more prediction from a split region).
+
 ## Sheet matching (2026-12-29, Linux container, release build)
 
 Synthetic set pairs (`benchmark_random_sets`, seeds 1,000,001+, not used by

@@ -14,7 +14,7 @@ use plandiff_contracts::{
     now_ms, stable_id, ChangeCategory, ChangeMeasurements, ChangeRecord, ComparisonSettings, CoverageStats,
     DetectionMethod, Point, RecordOrigin, Rect, RegistrationQuality, RegistrationReport, ReviewStatus,
 };
-use plandiff_image::{connected_components, distance_transform, ink_mask, warp_similarity, DistanceField, Gray, Mask};
+use plandiff_image::{connected_components, distance_transform, faint_ink_mask, ink_mask, warp_similarity, DistanceField, Gray, Mask};
 
 /// Identity of the sheet pair, used for record identifiers and provenance.
 #[derive(Debug, Clone)]
@@ -387,6 +387,23 @@ pub fn compare(
     settings: &ComparisonSettings,
     identity: &PairIdentity,
 ) -> DiffOutput {
+    compare_with(original, revised, registration, settings, identity, false)
+}
+
+/// [`compare`] with hysteresis: when `faint_hysteresis` is set, ink in one
+/// revision counts as missing from the other only when the other has not even
+/// faint ink (half the contrast) nearby. Used for enlarged low-resolution
+/// images, where thin and light lines hover around the threshold after
+/// resampling and compression; left off for sharp sources, where it would hide
+/// small stroke edits such as one changed digit.
+pub fn compare_with(
+    original: &Gray,
+    revised: &Gray,
+    registration: &RegistrationReport,
+    settings: &ComparisonSettings,
+    identity: &PairIdentity,
+    faint_hysteresis: bool,
+) -> DiffOutput {
     let (w, h) = (revised.w, revised.h);
     let (aligned, raw_cov) = warp_similarity(original, &registration.transform, w, h);
     // Pixels at the very border of the warped sheet are interpolation artefacts.
@@ -409,8 +426,12 @@ pub fn compare(
 
     let ink_a = ink_mask(&aligned, settings.ink_contrast);
     let ink_b = ink_mask(revised, settings.ink_contrast);
-    let field_a = distance_transform(&ink_a);
-    let field_b = distance_transform(&ink_b);
+    let (field_a, field_b) = if faint_hysteresis {
+        let faint = (settings.ink_contrast / 2).max(1);
+        (distance_transform(&faint_ink_mask(&aligned, faint).or(&ink_a)), distance_transform(&faint_ink_mask(revised, faint).or(&ink_b)))
+    } else {
+        (distance_transform(&ink_a), distance_transform(&ink_b))
+    };
     let tol2 = (settings.tolerance_px * settings.tolerance_px) as f32;
 
     let mut raw_added = Mask::new(w, h);

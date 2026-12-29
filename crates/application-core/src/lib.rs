@@ -203,7 +203,29 @@ pub fn compare_pages_with_native(
         original_sha256: a.source.sha256.clone(),
         revised_sha256: b.source.sha256.clone(),
     };
-    let mut diff = plandiff_raster_diff::compare(&a.raster, &b.raster, &registration, settings, &identity);
+    // An enlarged low-resolution image carries detail only down to its own
+    // pixel; resampling and JPEG noise below that size are not changes.
+    // Scale the raster tolerances by the larger enlargement of the two sheets
+    // (the original is also enlarged by the alignment when its scale is > 1).
+    let enlargement = b.enlargement.max(a.enlargement * registration.scale.max(1.0)).clamp(1.0, 4.0);
+    // Below 1.3x (for example two PDFs printed on slightly different paper)
+    // the sharp rendering keeps its detail; leave the settings as they are.
+    let low_resolution = enlargement >= LOW_RESOLUTION_ENLARGEMENT;
+    let raster_settings = if low_resolution {
+        let mut s = settings.clone();
+        // Measured on a real 72 DPI plan and on six degraded synthetic pairs
+        // (see BENCHMARKS.md): significance grows with the enlargement and
+        // region size with its square (both are in enlarged pixels); the
+        // matching tolerance grows more gently, because widening "the same
+        // line" also hides small text edits.
+        s.tolerance_px *= enlargement.powf(0.75);
+        s.significance_px *= enlargement;
+        s.min_region_pixels = (s.min_region_pixels as f64 * enlargement * enlargement).round() as u32;
+        s
+    } else {
+        settings.clone()
+    };
+    let mut diff = plandiff_raster_diff::compare_with(&a.raster, &b.raster, &registration, &raster_settings, &identity, low_resolution);
     let diff_ms = t1.elapsed().as_secs_f64() * 1000.0;
     cancel.check()?;
 
@@ -211,6 +233,12 @@ pub fn compare_pages_with_native(
     // Vector and text evidence, then fusion into one authoritative list.
     let t2 = Instant::now();
     let mut analysis = contracts::AnalysisSummary { raster: true, ..Default::default() };
+    if low_resolution {
+        analysis.notes.push(format!(
+            "A low-resolution image was enlarged {enlargement:.1} times for the comparison; differences smaller than about {:.0} px are not reported.",
+            raster_settings.significance_px
+        ));
+    }
     let (mut vector_records, mut text_diffs) = (None, None);
     match native {
         Native::NotPdf => analysis.notes.push("Vector and text comparison need both revisions as PDF.".into()),
@@ -369,9 +397,14 @@ pub fn page_from_raster(raster: Gray, file_name: &str, dpi: Option<f64>) -> Impo
             content_kind: contracts::PageContentKind::Raster,
         },
         raster,
+        enlargement: 1.0,
     }
 }
 
+
+/// From this enlargement on, a sheet is treated as a low-resolution image:
+/// raster tolerances grow with the enlargement and faint ink counts as present.
+pub const LOW_RESOLUTION_ENLARGEMENT: f64 = 1.3;
 
 /// Most ignore areas and alignment points accepted for one comparison.
 pub const MAX_IGNORE_REGIONS: usize = 200;

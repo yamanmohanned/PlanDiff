@@ -88,6 +88,10 @@ pub struct PageInfo {
 pub struct ImportedPage {
     pub source: SourceRef,
     pub raster: Gray,
+    /// How much the raster was enlarged from the file's own pixels (1.0 when
+    /// it was not, and for PDF pages, which are rendered at the requested DPI).
+    /// A 72 DPI image read at 150 DPI is enlarged about 2.08 times.
+    pub enlargement: f64,
 }
 
 pub fn detect_format(bytes: &[u8]) -> Option<SourceFormat> {
@@ -179,6 +183,7 @@ pub fn import_page_bytes(
 ) -> Result<ImportedPage, ImportError> {
     let format = detect_format(bytes).ok_or(ImportError::UnsupportedFormat)?;
     let sha256 = sha256_hex(bytes);
+    let mut enlargement = 1.0;
     let (raster, page_count, content_kind, out_dpi) = match format {
         SourceFormat::Pdf => {
             let (g, count, kind) = guarded(|| pdf::render_page(bytes, page_index, dpi, limits))?;
@@ -191,6 +196,7 @@ pub fn import_page_bytes(
             let (g, native_dpi) = guarded(|| raster::decode_raster(bytes, format, limits))?;
             match native_dpi {
                 Some(n) if n > 10.0 && (n - dpi).abs() / dpi > 0.01 => {
+                    enlargement = (dpi / n).max(1.0);
                     let scaled = g.resample(dpi / n);
                     (scaled, 1, PageContentKind::Raster, Some(dpi))
                 }
@@ -212,6 +218,7 @@ pub fn import_page_bytes(
             content_kind,
         },
         raster,
+        enlargement,
     })
 }
 

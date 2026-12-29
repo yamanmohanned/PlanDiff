@@ -329,3 +329,71 @@ fn different_sheet_numbers_are_warned() {
     let right = run(&pa, &pa2);
     assert!(!right.result.warnings.iter().any(|w| w.starts_with("The sheet numbers differ")), "{:?}", right.result.warnings);
 }
+
+/// Low-resolution coloured plans, as found on real web pages: light grey room
+/// fills, 72 DPI, JPEG, enlarged to 150 DPI on import, rotated and shifted.
+/// Guards the trade-off measured on a real 500 px villa plan (16 to 28 false
+/// changes before the fill and low-resolution handling, none after).
+#[test]
+fn low_resolution_coloured_plans_keep_false_changes_rare() {
+    use image::codecs::jpeg::JpegEncoder;
+    /// `to_drawing` maps this raster's pixels to the original drawing's pixels,
+    /// so the fill covers the same part of the drawing in both revisions.
+    fn degrade(g: &Gray, to_drawing: &plandiff_contracts::SimilarityTransform, w0: usize, h0: usize) -> Gray {
+        // Light grey fill over the building, keep the ink.
+        let mut f = g.clone();
+        let (x0, x1, y0, y1) = (w0 as f64 * 0.1, w0 as f64 * 0.7, h0 as f64 * 0.15, h0 as f64 * 0.85);
+        for y in 0..f.h {
+            for x in 0..f.w {
+                let q = to_drawing.apply(Point::new(x as f64, y as f64));
+                let p = &mut f.data[y * f.w + x];
+                if q.x >= x0 && q.x < x1 && q.y >= y0 && q.y < y1 && *p > 230 {
+                    *p = 196;
+                }
+            }
+        }
+        // 72 DPI, JPEG quality 80, then enlarged back as the importer does.
+        let small = f.resample(72.0 / 150.0);
+        let mut jpg = Vec::new();
+        JpegEncoder::new_with_quality(&mut jpg, 80).encode(&small.data, small.w as u32, small.h as u32, image::ExtendedColorType::L8).unwrap();
+        let back = image::load_from_memory(&jpg).unwrap().to_luma8();
+        Gray::from_luma(&back).resample(150.0 / 72.0)
+    }
+    let page = |g: Gray, name: &str| {
+        let mut p = page_from_raster(g, name, Some(150.0));
+        p.enlargement = 150.0 / 72.0;
+        p
+    };
+    let (mut false_total, mut found_total, mut truth_total) = (0, 0, 0);
+    for (seed, changes, rot, shift) in [(131, 0, 0.6, (7.0, -5.0)), (131, 5, 0.6, (7.0, -5.0)), (132, 5, -0.8, (-4.0, 9.0)), (133, 0, 0.3, (12.0, 3.0)), (134, 6, 1.0, (0.0, 0.0)), (135, 4, -0.4, (5.0, 5.0))] {
+        let spec = PairSpec {
+            presentation: Presentation { scale: 1.0, rotation_deg: rot, translate: shift, stroke_scale: 1.0, ..Default::default() },
+            ..PairSpec::clean(seed, changes)
+        };
+        let pair = generate_pair(&spec);
+        let (w0, h0) = (pair.original.w, pair.original.h);
+        let a = degrade(&pair.original, &plandiff_contracts::SimilarityTransform::IDENTITY, w0, h0);
+        let b = degrade(&pair.revised, &pair.truth_transform.inverse(), w0, h0);
+        let c = compare_pages(page(a, "a.jpg"), page(b, "b.jpg"), &ComparisonSettings::default(), &CancelToken::new(), &|_| {}).unwrap();
+        let k = c.result.revised.width_px as f64 / pair.revised.w as f64;
+        let truth: Vec<_> = pair.truth.iter().map(|t| plandiff_contracts::Rect::new(t.bounds.x0 * k, t.bounds.y0 * k, t.bounds.x1 * k, t.bounds.y1 * k)).collect();
+        let hit = |t: &plandiff_contracts::Rect| c.result.changes.iter().any(|ch| ch.bounds_revised.intersects(&t.inflate(12.0)));
+        let false_changes = c.result.changes.iter().filter(|ch| !truth.iter().any(|t| ch.bounds_revised.intersects(&t.inflate(12.0)))).count();
+        let missed: Vec<_> = pair.truth.iter().zip(&truth).filter(|(_, t)| !hit(t)).map(|(d, _)| d.description.clone()).collect();
+        for ch in c.result.changes.iter().filter(|ch| !truth.iter().any(|t| ch.bounds_revised.intersects(&t.inflate(12.0)))) {
+            let b = ch.bounds_revised;
+            eprintln!("   false {:?} at {:.0},{:.0} {:.0}x{:.0} sep {:.1} px {}+{}", ch.category, b.x0, b.y0, b.width(), b.height(), ch.measurements.mean_separation_px, ch.measurements.added_pixels, ch.measurements.removed_pixels);
+        }
+        eprintln!("low-res seed {seed}, {changes} edits: found {} of {}, missed {missed:?}, false {false_changes}", truth.len() - missed.len(), truth.len());
+        false_total += false_changes;
+        found_total += truth.len() - missed.len();
+        truth_total += truth.len();
+        assert!(c.result.analysis.notes.iter().any(|n| n.starts_with("A low-resolution image was enlarged 2.1 times")));
+    }
+    eprintln!("low-res total: found {found_total} of {truth_total}, false {false_total}");
+    // Measured 2026-12-29: 5 false changes and 13 of 20 edits found (before the
+    // low-resolution handling: 208 false changes, 20 of 20 found). The missed
+    // edits are single digits and letters about 5 px tall at 72 DPI.
+    assert!(false_total <= 6, "false changes {false_total}");
+    assert!(found_total * 100 >= truth_total * 60, "found {found_total} of {truth_total}");
+}

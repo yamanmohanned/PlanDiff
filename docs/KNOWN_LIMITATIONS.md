@@ -21,6 +21,24 @@
 - **Dark-background drawings** (blueprint negatives) are not supported by the
   ink extraction.
 
+## Low-resolution and coloured images
+
+- Light colour fills (tones lighter than mid-grey that are flat over about
+  1 mm) are treated as paper, not ink. A change that only adds, removes or
+  recolours such a fill is not reported by the raster comparison (vector PDFs
+  still compare the fill's outline).
+- Images that the importer enlarges by 1.3 times or more (for example a
+  72 DPI web image read at 150 DPI) are compared with coarser settings: the
+  significance distance and minimum region grow with the enlargement, the
+  matching tolerance with its 0.75 power, and faint ink counts as present. The
+  app says so in the analysis notes. Measured on six degraded synthetic pairs:
+  5 false changes and 13 of 20 edits found (208 false changes and 20 of 20
+  found without this handling); the missed edits were single digits and
+  letters about 5 px tall. On the real 500 px villa plan: no false changes and
+  all edits found. A low-resolution image is not a substitute for the drawing.
+- Images without resolution metadata are taken at their own pixel size; the
+  low-resolution handling then only applies through the alignment scale.
+
 ## Formats and scope
 
 - DXF, SVG, DWG and IFC are not supported yet (DWG/IFC are future work pending

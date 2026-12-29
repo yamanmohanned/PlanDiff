@@ -33,6 +33,7 @@
 | 13 | Review decisions survive reopening | `round_trip_preserves_geometry_settings_and_review_decisions`, `reopened_project_rebuilds_the_same_evidence_from_embedded_documents`, `schema_1_results_are_upgraded_with_decisions_intact`; desktop checked in a real window (save, crash, recover, reopen) |
 | 14 | Cancellation leaves the project consistent | `cancellation_returns_error_and_no_result`, `cancelled_comparison_leaves_the_project_unchanged`, `failed_save_at_any_step_keeps_the_previous_file` (injected failure after each save step) |
 | 16 | Ignore areas and manual alignment (workspace tools) | `ignore_regions_suppress_changes_in_every_analysis_and_only_there`, `manual_alignment_from_control_points_matches_automatic_alignment`, `rerun_settings_from_viewer_points_and_areas`, `rerun_replaces_unreviewed_and_keeps_reviewed_comparisons`, `reports_state_manual_alignment_and_ignore_areas`; viewer maths in `src/viewer/tools.test.ts`; desktop checked in a real window |
+| 17 | Low-resolution coloured images (real-world finding) | `low_resolution_coloured_plans_keep_false_changes_rare` (six degraded synthetic pairs with fills, 72 DPI, JPEG, rotation); real plan scored with `tests/realworld/score.py` (image not in the repository) |
 | 15 | Malformed files fail safely | `truncated_png_fails_safely`, `garbage_pdf_fails_safely`, `rejects_unknown_bytes` |
 
 ## Metrics

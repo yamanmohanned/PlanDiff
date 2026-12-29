@@ -2,6 +2,44 @@
 
 Resume from here. Keep entries short and evidence-based.
 
+## 2026-12-29: First real plan; low-resolution and coloured images (branch `feature/sheet-matching`, continued)
+
+Yaman had no real drawings and asked me to find some online. Public
+government bid sets with revised sheets exist (for example State of Maine BGS
+project 3159, Addendum 5), but this environment's network blocks downloads
+from public sites, so they could not be used. Yaman then sent one real plan
+image (500 x 500 px coloured villa plan from a public page).
+
+### Found and fixed
+
+- Light grey room fills sat at the ink threshold: under rotation and JPEG they
+  broke into noise (16 to 28 false changes on unchanged content). Flat light
+  tones are now paper in every ink mask (`ink_mask`, `FILL_MIN_TONE`,
+  `FILL_FLATNESS`).
+- Enlarged low-resolution images (`ImportedPage::enlargement`, 72 DPI read at
+  150 DPI is 2.08x): raster settings scale with the enlargement and faint ink
+  counts as present (`faint_ink_mask`, `compare_with`); the analysis notes say
+  so. Threshold `LOW_RESOLUTION_ENLARGEMENT` = 1.3.
+- `tests/realworld/` holds the scripts that make revised copies with known
+  edits and score them; the image stays out of the public repository.
+
+### Verified results
+
+| Check | Result |
+|---|---|
+| Real plan, 5 cases (see BENCHMARKS.md) | Before: 16 to 28 false changes when rotated; after: 0 false, all 5 edits found in every case |
+| `cargo test --release --workspace` | 104 passed, 0 failed (1 new) |
+| Dev and holdout benchmarks | Precision and recall unchanged |
+| Real window on Linux (Xvfb) | Real plan vs its edited, rotated copy: 6 changes, all on the edits; the low-resolution note shows |
+
+Trade-off, measured on six degraded synthetic pairs: false changes 208 to 5,
+edits found 20/20 to 13/20 (missed single digits and letters about 5 px tall).
+
+### Next actions
+
+1. Real drawing sets (PDF) from the owner, or a network allowance for public bid sites.
+2. Owner review of the stacked branches.
+
 ## 2026-12-29: Drawing-set sheet matching, scenario 11 (branch `feature/sheet-matching`)
 
 **Base:** `feature/m7-workspace-tools` at 0d55591. Started on Yaman's pick
