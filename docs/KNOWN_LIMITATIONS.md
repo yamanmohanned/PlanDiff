@@ -54,10 +54,14 @@
   records; to re-check it with a newer engine, remove it and compare again.
 - Exports: PDF report, Excel workbook, CSV and JSON. Annotated copies of the
   original PDF and image snapshots are pending.
-- The PDF report uses the standard Helvetica font without embedding, so only
-  Latin text prints; other characters (for example Arabic comments) show as `?`
-  and the report says so. The Excel, CSV and JSON exports keep the exact text.
-  Arabic and right-to-left text in the PDF needs an embedded font with shaping.
+- The PDF report embeds DejaVu Sans (subset), which covers Latin, Greek,
+  Cyrillic, Arabic and Hebrew; Arabic is shaped (joined forms, lam-alef) and
+  laid out right to left. Scripts outside the font (for example Chinese,
+  Japanese, Korean, Devanagari) print as empty boxes, and the report says how
+  many characters were affected. Persian letters are covered (tested); some
+  Urdu letters are not. The Excel, CSV and JSON exports keep the exact text.
+- DejaVu Sans is a plain sans-serif; Arabic in it is legible but less refined
+  than a dedicated Arabic typeface such as Noto Sans Arabic.
 - The PDF sheet image is the overlay at up to 2400 px on its longer side; it
   is for orientation, not for measuring. It is included only when the
   comparison's drawings are loaded in the app.

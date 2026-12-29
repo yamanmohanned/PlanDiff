@@ -2,7 +2,6 @@
 //! authoritative records, and the validators reject reports that disagree.
 
 use super::*;
-use crate::text::{decoded, win_ansi, wrap};
 use plandiff_contracts::{ComparisonSettings, ReviewComment, ReviewEvent};
 use plandiff_core::{compare_bytes, CancelToken, SourceBytes};
 use plandiff_synth::render::PdfOptions;
@@ -111,8 +110,8 @@ fn validators_reject_reports_that_disagree_with_the_records() {
     let mut other = f.result.clone();
     other.changes[3].review_status = ReviewStatus::Confirmed;
     let pdf = to_pdf(&other, &c, None);
-    let e = validate_pdf(&f.result, &c, &pdf).unwrap_err();
-    assert!(e.contains(&f.result.changes[3].id), "{e}");
+    // Caught by the page text check (the summary counts differ) before the row check.
+    assert!(validate_pdf(&f.result, &c, &pdf).is_err());
     let x = to_xlsx(&other, &c).unwrap();
     assert!(validate_xlsx(&f.result, &c, &x).unwrap_err().contains(&f.result.changes[3].id));
     // A report that lost a change.
@@ -154,12 +153,35 @@ fn excel_keeps_exact_text_and_never_writes_formulas() {
 }
 
 #[test]
-fn pdf_shows_unsupported_characters_as_question_marks_and_says_so() {
+fn arabic_comments_print_shaped_and_read_back() {
     let f = fixture();
     let pdf = to_pdf(&f.result, &ctx(true), None);
-    let text = String::from_utf8_lossy(&pdf).to_string();
-    // Content streams are not compressed, so the note is visible in the bytes.
-    assert!(text.contains("outside the Latin character set"));
+    validate_pdf(&f.result, &ctx(true), &pdf).unwrap();
+    let pages = crate::pdf::read_pages(&pdf).unwrap();
+    let all: String = pages.iter().map(|(t, _)| t.as_str()).collect();
+    // Right-to-left text is extracted in visual order: "المقاس" reads back reversed.
+    let word: String = "المقاس".chars().rev().collect();
+    assert!(all.contains(&word), "Arabic word missing from the extracted text");
+    assert!(!all.contains('?'), "no replacement characters");
+    // Joined forms are used: the glyphs differ from the isolated letters.
+    let shaped = crate::shaping::shape("المقاس", false);
+    let isolated: Vec<u16> = "المقاس".chars().map(|c| crate::shaping::shape(&c.to_string(), false).glyphs[0].gid).collect();
+    let joined: Vec<u16> = shaped.glyphs.iter().rev().map(|g| g.gid).collect();
+    assert_ne!(joined, isolated);
+}
+
+#[test]
+fn characters_outside_the_font_are_reported_not_hidden() {
+    let f = fixture();
+    let mut r = f.result.clone();
+    r.changes[3].comments.push(ReviewComment { author: "Kenji".into(), text: "確認済み".into(), created_at_ms: 1_766_999_000_000 });
+    let pdf = to_pdf(&r, &ctx(true), None);
+    validate_pdf(&r, &ctx(true), &pdf).unwrap();
+    let texts = crate::pdf::build(&r, &ctx(true), crate::pdf::Sheet::None, false).1;
+    assert!(texts.concat().contains("arenotinthereportfont"));
+    // The fixture alone (Arabic, Latin, symbols) needs no such note.
+    let plain = crate::pdf::build(&f.result, &ctx(true), crate::pdf::Sheet::None, false).1;
+    assert!(!plain.concat().contains("arenotinthereportfont"));
 }
 
 #[test]
@@ -197,18 +219,10 @@ fn history_is_chronological_and_complete() {
 }
 
 #[test]
-fn utc_dates_and_text_helpers() {
+fn utc_dates() {
     assert_eq!(format_utc(0), "1970-01-01 00:00 UTC");
     assert_eq!(format_utc(1_766_966_400_000), "2025-12-29 00:00 UTC");
     assert_eq!(format_utc(951_782_400_000 + 3_723_000), "2000-02-29 01:02 UTC");
-    let mut n = 0;
-    let b = win_ansi("Ø 5 – “ok” → ⌀ ب", &mut n);
-    assert_eq!(n, 2);
-    assert_eq!(decoded(&b), "Ø 5 – “ok” -> ? ?");
-    let lines = wrap(b"alpha beta gamma delta epsilon", 10.0, false, 60.0, 2);
-    assert_eq!(lines.len(), 2);
-    assert!(lines[1].ends_with(b"..."));
-    assert!(lines.iter().all(|l| crate::text::width(l, 10.0, false) <= 60.0));
 }
 
 #[test]
@@ -216,10 +230,13 @@ fn category_and_status_labels_fit_their_pdf_columns() {
     use plandiff_contracts::ChangeCategory::*;
     let cols = crate::pdf::CHANGE_COLS;
     for cat in [Added, Removed, Modified, MovedCandidate, DimensionAnnotationChanged, TextChanged, SpecificationChanged, PresentationOnly, Unclassified, RequiresReview] {
-        assert!(crate::text::width(cat.label().as_bytes(), crate::pdf::TABLE_SIZE, false) <= cols[2] - 6.0, "{}", cat.label());
+        assert!(crate::shaping::width(cat.label(), crate::pdf::TABLE_SIZE, false) <= cols[2] - 6.0, "{}", cat.label());
     }
     for s in STATUSES {
-        assert!(crate::text::width(status_label(s).as_bytes(), crate::pdf::TABLE_SIZE, false) <= cols[3] - 6.0, "{}", status_label(s));
+        assert!(crate::shaping::width(status_label(s), crate::pdf::TABLE_SIZE, false) <= cols[3] - 6.0, "{}", status_label(s));
     }
-    assert!(crate::text::width(b"chg-0123456789abcdef", crate::pdf::TABLE_SIZE, false) <= cols[1] - 6.0);
+    // Ids are 16 hex digits; digits are the widest characters in the font.
+    let widest = "chg-0000000000000000";
+    assert!(crate::shaping::width(widest, crate::pdf::TABLE_SIZE, false) <= cols[1] - 6.0);
+    assert!(crate::shaping::width(widest, crate::pdf::TABLE_SIZE, false) <= crate::pdf::HISTORY_COLS[3] - 6.0);
 }

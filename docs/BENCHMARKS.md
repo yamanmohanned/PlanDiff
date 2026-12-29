@@ -5,6 +5,18 @@ All numbers below were measured on 2026-12-28 in a cloud Linux container
 commit that added this file. They are **synthetic** results; real-world
 validation has not been done (see `KNOWN_LIMITATIONS.md`).
 
+## PDF reports with embedded font and shaping (2026-12-29)
+
+Same harness as M8 reports; single runs, release build.
+
+| Comparison | Changes | PDF write | PDF size | PDF validate (full text + rows) |
+|---|---|---|---|---|
+| A1 vector PDF pair, with sheet image | 6 | 255 ms | 146 KB | 19 ms |
+| Demo pair, Arabic comments, with sheet image | 7 | 33 ms | 116 KB | 19 ms |
+
+The size increase over the Helvetica version (80 KB and 49 KB) is the two
+embedded font subsets.
+
 ## M8 reports (2026-12-28, Linux container, release build)
 
 Single runs of a throwaway harness (not in the repo); each report is validated

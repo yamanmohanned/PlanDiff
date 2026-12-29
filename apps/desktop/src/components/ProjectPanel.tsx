@@ -22,6 +22,7 @@ export function ProjectPanel() {
       <h3>Project</h3>
       <input
         className="project-name"
+        dir="auto"
         aria-label="Project name"
         value={name}
         maxLength={200}

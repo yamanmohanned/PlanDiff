@@ -29,7 +29,7 @@ export function ChangeList() {
         ))}
       </div>
       <div className="filters">
-        <input className="search" placeholder="Search" value={filter.search} onChange={(e) => setFilter({ search: e.target.value })} aria-label="Search changes" />
+        <input className="search" dir="auto" placeholder="Search" value={filter.search} onChange={(e) => setFilter({ search: e.target.value })} aria-label="Search changes" />
         <select value={filter.review} onChange={(e) => setFilter({ review: e.target.value as ReviewStatus | "all" })} aria-label="Review state">
           <option value="all">All states</option>
           {(Object.keys(REVIEW_LABEL) as ReviewStatus[]).map((s) => <option key={s} value={s}>{REVIEW_LABEL[s]}</option>)}

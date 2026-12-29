@@ -29,7 +29,7 @@ export function HistoryPanel() {
                 {e.kind === "status" ? `${REVIEW_LABEL[e.from!]} → ${REVIEW_LABEL[e.to!]}` : "Comment"}
                 <span className="muted"> · change {e.number}</span>
               </span>
-              {e.kind === "comment" && <span className="row-sub comment-text">{e.text}</span>}
+              {e.kind === "comment" && <span className="row-sub comment-text" dir="auto">{e.text}</span>}
               <span className="row-sub">{e.author} · {formatWhen(e.atMs)}</span>
             </span>
           </li>

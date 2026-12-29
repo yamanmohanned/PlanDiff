@@ -13,6 +13,9 @@ pdf-writer = "0.16"
 miniz_oxide = "0.8"
 rust_xlsxwriter = { version = "0.107", default-features = false }
 calamine = { version = "0.41", default-features = false }
+rustybuzz = "0.20"
+unicode-bidi = "0.3"
+subsetter = { version = "0.2", default-features = false }
 
 [dev-dependencies]
 plandiff-core.workspace = true

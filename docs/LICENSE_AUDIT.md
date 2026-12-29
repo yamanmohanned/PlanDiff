@@ -20,11 +20,15 @@ legal opinion.
 | pdf-writer | 0.16 | MIT OR Apache-2.0 | PDF report writer (typst project); standard fonts only, no native code |
 | rust_xlsxwriter | 0.107 | MIT OR Apache-2.0 | Excel report writer |
 | calamine | 0.41 | MIT | Reads Excel reports back for validation |
+| rustybuzz | 0.20 | MIT | OpenType shaping (Arabic joining, marks, ligatures) for PDF report text |
+| unicode-bidi | 0.3 | MIT OR Apache-2.0 | Unicode Bidirectional Algorithm (right-to-left order) for PDF report text |
+| subsetter | 0.2 | MIT OR Apache-2.0 | Font subsetting so reports embed only the glyphs they use (typst project) |
+| DejaVu Sans, DejaVu Sans Bold (fonts) | 2.37 | Bitstream Vera licence; DejaVu changes public domain | Embedded in PDF reports; copied from Debian `fonts-dejavu-core` 2.37-8, SHA-256 in `crates/report-engine/fonts/README.md`; licence text in `fonts/LICENSE-DejaVu.txt`. Permits embedding and redistribution; the names "Bitstream" and "Vera" must not be used for modified fonts (subsets keep the DejaVu name, which is allowed) |
 | tauri, tauri-build, tauri-plugin-dialog | 2.x | Apache-2.0 OR MIT | Desktop shell |
 | react, react-dom, zustand | 19.3 / 5.1 | MIT | UI |
 | @tauri-apps/api, plugin-dialog | 2.x | Apache-2.0 OR MIT | IPC bindings |
 
-## Whole Rust dependency tree (526 registry crates incl. build tools, after M8 reports)
+## Whole Rust dependency tree (536 registry crates incl. build tools, after Arabic PDF text)
 
 Permissive except the following, which need attention:
 

@@ -2,6 +2,47 @@
 
 Resume from here. Keep entries short and evidence-based.
 
+## 2026-12-29: Arabic and right-to-left text in PDF reports (branch `feature/arabic-pdf-reports`)
+
+**Base:** `feature/m8-reports-history` at 2b02b8b. Started on Yaman's request
+"Arabic text in PDFs". Same environment and single model as below.
+
+### Implemented
+
+- `report-engine/src/shaping.rs`: Unicode bidi (paragraph direction from the
+  first strong character, isolates respected), rustybuzz shaping (Arabic
+  joining, lam-alef, marks; optional Latin ligatures off), wrapping by shaped
+  width.
+- PDF report fonts: DejaVu Sans and Bold embedded as subsets (Type0, Identity-H,
+  ToUnicode). Right-to-left text is right-aligned in its cell. Names, comments
+  and file names are wrapped in Unicode isolates. Missing characters print as
+  boxes and are counted in a note (replaces the "?" fallback).
+- Validator: every page's extracted text must equal the text the records
+  produce, before the existing row checks.
+- Desktop: `dir="auto"` on comment, reviewer, search and project-name fields
+  and on displayed comments, so Arabic types and reads right to left.
+
+### Verified results
+
+| Check | Result |
+|---|---|
+| `cargo test --release --workspace --exclude plandiff-desktop` | 88 passed, 0 failed (20 report tests, 10 new; font coverage tested for Arabic, Persian, Hebrew, Cyrillic, Greek and drawing symbols) |
+| `pnpm test` / `pnpm build` | 16 passed / OK |
+| Real window on Linux (Xvfb) | Typed an Arabic reviewer name and comment, exported the PDF from the app (validated before writing) |
+| Independent reader | poppler `pdftotext` returns the exact Arabic words and the number 6830 in place; `pdffonts` shows both fonts embedded, subset, with text maps; rendering in `docs/images/report-pdf-arabic.png` |
+| Report timings (release) | A1 pair: PDF 255 ms (146 KB), validate 19 ms; demo pair with Arabic comments: PDF 33 ms (116 KB), validate 19 ms |
+| Desktop binary | 27.2 MB (24.7 MB before; fonts add about 1.5 MB) |
+
+Not verified: Windows runtime, Acrobat or Microsoft Edge text selection on
+these PDFs (only poppler and our own extractor). Some Urdu letters are not in the font.
+
+### Next actions
+
+1. Owner review of the five stacked branches.
+2. Optional: Noto Sans Arabic for a more refined Arabic typeface.
+3. Sheet matching for multi-page sets (scenario 11).
+4. M7 workspace polish; tiled rendering for A0.
+
 ## 2026-12-28 (late night): M8 part 2, reports and review history (branch `feature/m8-reports-history`)
 
 **Base:** `feature/m8-project-persistence` at 4a51f7b. Started on Yaman's

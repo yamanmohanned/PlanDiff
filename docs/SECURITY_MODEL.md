@@ -27,7 +27,8 @@ Engineering drawings can be confidential. PlanDiff is local-first.
 - **Report safety.** CSV fields are quoted and cells starting with `= + - @` are
   prefixed to prevent spreadsheet formula injection. Excel reports write all
   text as text cells (no formulas; a test checks every sheet). PDF reports
-  contain no JavaScript, links, forms or embedded files. Report paths are chosen by
+  contain no JavaScript, links, forms or embedded files. Report fonts are
+  bundled in the binary (checksums recorded), never loaded from the system. Report paths are chosen by
   the user; writes are atomic (temp file + rename).
 - **Logging.** Reports contain file names, never full local paths.
 - **Project files are untrusted input.** Opened read-only with

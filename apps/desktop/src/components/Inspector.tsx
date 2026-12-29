@@ -51,13 +51,13 @@ export function Inspector() {
         </div>
         <label className="field">
           Reviewer
-          <input value={reviewer} placeholder="Your name or initials" onChange={(e) => setReviewer(e.target.value)} />
+          <input dir="auto" value={reviewer} placeholder="Your name or initials" onChange={(e) => setReviewer(e.target.value)} />
         </label>
-        <textarea placeholder="Add a comment" value={comment} onChange={(e) => setComment(e.target.value)} rows={2} />
+        <textarea dir="auto" placeholder="Add a comment" value={comment} onChange={(e) => setComment(e.target.value)} rows={2} />
         <button className="btn sm primary" disabled={!comment.trim()} onClick={async () => { await review(c.id, undefined, comment); setComment(""); }}>Add comment</button>
         {(c.comments.length > 0 || c.review_history.length > 0) && (
           <ul className="history">
-            {c.comments.map((m, i) => <li key={`c${i}`}><b>{m.author}</b> {m.text}</li>)}
+            {c.comments.map((m, i) => <li key={`c${i}`} dir="auto"><b>{m.author}</b> <bdi>{m.text}</bdi></li>)}
             {c.review_history.map((h, i) => <li key={`h${i}`} className="muted">{h.author}: {REVIEW_LABEL[h.from]} → {REVIEW_LABEL[h.to]} · {formatWhen(h.at_ms)}</li>)}
           </ul>
         )}

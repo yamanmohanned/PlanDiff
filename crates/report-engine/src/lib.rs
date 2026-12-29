@@ -7,7 +7,7 @@
 //! that fails its validator.
 
 mod pdf;
-mod text;
+mod shaping;
 mod xlsx;
 
 pub use pdf::{to_pdf, validate_pdf};
