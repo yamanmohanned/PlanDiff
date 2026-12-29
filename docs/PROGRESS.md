@@ -40,6 +40,7 @@ Resume from here. Keep entries short and evidence-based.
 | `pnpm test` / `pnpm build` / `tsc` | 30 passed (14 new) / OK / OK |
 | Real window on Linux (Xvfb), demo pair | Magnifier, measure and ignore area work; drawing one ignore area over the removed wall gave 6 changes instead of 7 and replaced the unreviewed comparison; after confirming one change, two picked point pairs gave a manual-alignment comparison with the same 7 changes, added beside the reviewed one; PDF exported from the app states the ignore area |
 | Measuring check | Grid A to B measured in the app: 395.1 px = 66.9 mm on paper = 6.690 m at 1:100; the generator's true distance is 6.683 m (0.1 % off, mouse placement at 44 % zoom) |
+| GitHub CI run 52453124648 (commit 6a09137) | All jobs passed: engine tests, Ubuntu desktop build, Windows desktop build and unsigned bundle |
 | Re-run timings (release, `/tmp/rerunbench`) | A1 vector pair (4966 x 3507 px): compare 5.0 s; with one ignore area 4.5 s (6 to 5 changes, none inside the area); manual alignment 3.9 s (same 6 changes). Demo pair: 0.74 / 0.77 / 0.40 s |
 
 Not verified: Windows runtime. Clicks are as precise as one screen pixel at the
