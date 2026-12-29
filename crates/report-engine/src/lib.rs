@@ -166,7 +166,23 @@ pub fn reviewer_settings(result: &ComparisonResult) -> Vec<String> {
             if n == 1 { "it" } else { "them" },
         ));
     }
+    let names = |visible: bool| result.settings.layers.iter().filter(|l| l.visible == visible).map(|l| l.name.as_str()).collect::<Vec<_>>();
+    let (off, on) = (names(false), names(true));
+    if !off.is_empty() {
+        out.push(format!("PDF layers turned off by the reviewer, so not compared: {}.", off.join(", ")));
+    }
+    if !on.is_empty() {
+        out.push(format!("PDF layers turned on by the reviewer: {}.", on.join(", ")));
+    }
     out
+}
+
+/// The reviewer's PDF layer choices in one line, for summaries.
+pub fn layer_summary(result: &ComparisonResult) -> String {
+    if result.settings.layers.is_empty() {
+        return "Each file's own settings".into();
+    }
+    result.settings.layers.iter().map(|l| format!("{} {}", l.name, if l.visible { "on" } else { "off" })).collect::<Vec<_>>().join(", ")
 }
 #[cfg(test)]
 mod tests;

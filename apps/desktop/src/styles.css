@@ -213,9 +213,9 @@ textarea { resize: vertical; }
 .comment-text { color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Workspace tools */
-.tool-panel { position: absolute; top: 10px; right: 10px; z-index: 5; max-width: 360px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,0.28); font-size: 12px; }
+.tool-panel { position: absolute; top: 10px; right: 10px; z-index: 5; max-width: 420px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,0.28); font-size: 12px; }
 .tool-row { display: flex; gap: 2px; padding: 4px; }
-.tool-row button { flex: 1; white-space: nowrap; padding: 5px 8px; border: 0; border-radius: 5px; background: transparent; color: var(--text-2); cursor: pointer; font: inherit; }
+.tool-row button { flex: 1; white-space: nowrap; padding: 5px 7px; border: 0; border-radius: 5px; background: transparent; color: var(--text-2); cursor: pointer; font: inherit; }
 .tool-row button:hover { background: var(--surface-3); color: var(--text); }
 .tool-row button.on { background: var(--accent); color: #fff; }
 .tool-hint { margin: 0; padding: 0 10px 6px; color: var(--text-2); }
@@ -227,6 +227,14 @@ textarea { resize: vertical; }
 .tool-note { margin: 0; color: var(--text-2); line-height: 1.4; }
 .tool-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .pairs { margin: 0; padding-left: 18px; color: var(--text-2); }
+.layer-list { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow: auto; display: grid; gap: 1px; }
+.layer-list label { display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 4px; cursor: pointer; }
+.layer-list label:hover { background: var(--accent-weak); }
+.layer-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layer-tag { font-size: 11px; color: var(--text-2); border: 1px solid var(--border); border-radius: 3px; padding: 0 4px; }
+.tool-body .layer-filter { width: 100%; box-sizing: border-box; }
+.layer-list input[type="checkbox"] { width: auto; padding: 0; margin: 0; flex: none; }
+.tool-note.error { color: var(--danger, #e5484d); }
 
 /* Drawing-set matching */
 .sheet-match { display: grid; gap: 8px; }

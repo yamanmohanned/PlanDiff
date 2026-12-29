@@ -76,6 +76,7 @@ export function SourcesPanel() {
             <dt>Overlap</dt><dd>{(reg.overlap_coverage * 100).toFixed(1)}%</dd>
             <dt>Resolution</dt><dd>{result.revised.dpi ? `${result.revised.dpi.toFixed(0)} DPI` : "unknown"}</dd>
             <dt>Ignore areas</dt><dd>{result.settings.ignore_regions.length || "none"}</dd>
+            {(result.settings.layers?.length ?? 0) > 0 && <><dt>PDF layers</dt><dd>{result.settings.layers!.map((l) => `${l.name} ${l.visible ? "on" : "off"}`).join(", ")}</dd></>}
             <dt>Time</dt><dd>{(result.timings.total_ms / 1000).toFixed(2)} s</dd>
           </dl>
         </section>

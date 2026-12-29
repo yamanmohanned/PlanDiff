@@ -34,6 +34,7 @@ pub fn run() {
             commands::open_project,
             commands::load_evidence,
             commands::rerun_comparison,
+            commands::comparison_layers,
             commands::match_sheets,
             commands::autosave,
             commands::list_recovery,

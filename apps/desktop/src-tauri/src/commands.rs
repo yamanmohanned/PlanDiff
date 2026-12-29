@@ -562,6 +562,40 @@ pub struct RerunRequest {
     /// shown, matching point on the revised sheet). `None` keeps the current
     /// alignment; an empty list returns to automatic alignment.
     control_points: Option<Vec<(plandiff_contracts::Point, plandiff_contracts::Point)>>,
+    /// PDF layer choices, matched by name in both revisions. `None` keeps the
+    /// current choices; an empty list returns to each file's default layers.
+    layers: Option<Vec<plandiff_contracts::LayerChoice>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ComparisonLayers {
+    original: Vec<plandiff_import::PdfLayer>,
+    revised: Vec<plandiff_import::PdfLayer>,
+    /// The reviewer's current choices for this comparison.
+    chosen: Vec<plandiff_contracts::LayerChoice>,
+}
+
+/// The PDF layers of a saved comparison's two documents, as each file
+/// declares them, and the reviewer's current choices.
+#[tauri::command]
+pub async fn comparison_layers(state: State<'_, AppState>, comparison_id: String) -> Result<ComparisonLayers, String> {
+    let (chosen, a, b) = {
+        let doc = state.doc.lock().map_err(err)?;
+        let r = doc.project.comparisons.iter().find(|c| c.comparison_id == comparison_id).ok_or("unknown comparison")?;
+        let a = doc.project.source(&r.original.sha256).ok_or("the original document is missing from the project")?.clone();
+        let b = doc.project.source(&r.revised.sha256).ok_or("the revised document is missing from the project")?.clone();
+        (r.settings.layers.clone(), a, b)
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        Ok(ComparisonLayers {
+            original: plandiff_import::list_layers(&a.bytes).map_err(err)?,
+            revised: plandiff_import::list_layers(&b.bytes).map_err(err)?,
+            chosen,
+        })
+    })
+    .await
+    .map_err(err)?
 }
 
 #[derive(Serialize)]
@@ -586,7 +620,7 @@ pub async fn rerun_comparison(app: AppHandle, state: State<'_, AppState>, reques
         let b = doc.project.source(&r.revised.sha256).ok_or("the revised document is missing from the project")?.clone();
         (r, a, b)
     };
-    let settings = plandiff_core::rerun_settings(&saved, request.ignore_regions, request.control_points)?;
+    let settings = plandiff_core::rerun_settings_with_layers(&saved, request.ignore_regions, request.control_points, request.layers)?;
     let s = saved.clone();
     let st = settings.clone();
     let mut comparison = run_job(&app, &state, &request.job_id, move |token, progress| {

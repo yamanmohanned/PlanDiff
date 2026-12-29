@@ -79,6 +79,7 @@ fn build(result: &ComparisonResult, ctx: &ReportContext) -> Result<Vec<u8>, Xlsx
         ("Alignment".into(), format!("{:?}", result.registration.quality)),
         ("Alignment method".into(), if result.settings.manual_transform.is_some() { "Set by the reviewer from picked points".into() } else { "Automatic".into() }),
         ("Ignore areas".into(), result.settings.ignore_regions.len().to_string()),
+        ("PDF layers".into(), crate::layer_summary(result)),
         ("Authoritative".into(), if result.authoritative { "Yes".into() } else { "No: alignment is unreliable".into() }),
         ("Dismissed changes".into(), if ctx.include_dismissed { "Included".into() } else { "Left out".into() }),
     ];

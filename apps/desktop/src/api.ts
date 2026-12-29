@@ -1,3 +1,4 @@
+import type { ComparisonLayers, LayerChoice } from "./state/layers";
 import type {
   ChangeRecord, ComparisonResult, ComparisonSettings, DocumentInfo, EvidenceCheck, OpenedProject, ProjectInfo, RecoveryEntry,
   Point, Rect, ReportSettings, ReviewStatus, SetMatch,
@@ -25,8 +26,9 @@ export const api = {
     jobId: string; originalPath: string; originalPage: number; revisedPath: string; revisedPage: number;
     settings?: ComparisonSettings;
   }) => invoke<ComparisonResult>("run_comparison", { request }),
-  rerun: (request: { jobId: string; comparisonId: string; ignoreRegions?: Rect[]; controlPoints?: [Point, Point][] }) =>
+  rerun: (request: { jobId: string; comparisonId: string; ignoreRegions?: Rect[]; controlPoints?: [Point, Point][]; layers?: LayerChoice[] }) =>
     invoke<{ result: ComparisonResult; replaced: boolean }>("rerun_comparison", { request }),
+  comparisonLayers: (comparisonId: string) => invoke<ComparisonLayers>("comparison_layers", { comparisonId }),
   matchSheets: (request: { jobId: string; originalPath: string; revisedPath: string }) => invoke<SetMatch>("match_sheets", { request }),
   cancel: (jobId: string) => invoke<boolean>("cancel_comparison", { jobId }),
   layer: async (comparisonId: string, layer: LayerName): Promise<ImageBitmap> => {

@@ -1,13 +1,14 @@
 import type { Point, Rect, SimilarityTransform } from "../contracts";
 
 /** Workspace tools on the viewer. Pure helpers so they can be unit tested. */
-export type Tool = "pan" | "loupe" | "measure" | "ignore" | "align";
+export type Tool = "pan" | "loupe" | "measure" | "ignore" | "align" | "layers";
 
 export const TOOLS: { id: Tool; label: string; key: string; hint: string }[] = [
   { id: "pan", label: "Select", key: "V", hint: "Click a change to select it; drag to pan" },
   { id: "loupe", label: "Magnifier", key: "M", hint: "Move over the sheet to magnify; scroll with Shift to change the zoom" },
   { id: "measure", label: "Measure", key: "L", hint: "Drag to measure; hold Shift for horizontal or vertical" },
   { id: "ignore", label: "Ignore area", key: "I", hint: "Drag rectangles over areas to leave out, then compare again" },
+  { id: "layers", label: "Layers", key: "Y", hint: "Turn PDF layers on or off, then compare again" },
   { id: "align", label: "Align", key: "A", hint: "Click a point on the original (left), then the same point on the revised (right); the magnifier helps you hit it exactly" },
 ];
 

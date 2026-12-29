@@ -2,6 +2,41 @@
 
 Resume from here. Keep entries short and evidence-based.
 
+## 2026-12-29: PDF layers (branch `feature/pdf-layers`)
+
+**Base:** `feature/sheet-matching` at c88ad5b. Started on Yaman's pick "PDF layers".
+
+### Implemented
+
+- `document-import/src/layers.rs`: `list_layers` (names, UTF-16 aware, and each
+  file's default state) and `apply_layer_choices`, which appends an incremental
+  update (new catalog, new layer configuration) to a copy of the bytes. The
+  original bytes and SHA-256 stay the document's identity. Encrypted files are
+  refused.
+- `ComparisonSettings.layers` (name, visible); left out of stored settings when
+  empty so earlier comparison ids do not change. `compare_bytes` renders and
+  extracts lines and text from the layered copy; analysis notes name the layers
+  turned off or on and any not in both files.
+- `rerun_settings_with_layers` (trimmed, one per name, sorted); desktop command
+  `comparison_layers`; `rerun_comparison` takes `layers`.
+- Desktop: "Layers" tool (key Y): list with checkboxes, "revised only",
+  "original only" and "differs" tags, find box for long lists, All on, File
+  defaults, Compare again. Sources panel lists the choices.
+- Reports: a PDF line per state and a "PDF layers" row in the Excel summary.
+
+### Verified results
+
+| Check | Result |
+|---|---|
+| `cargo test --release --workspace` | 110 passed, 0 failed (6 new) |
+| `npx vitest run`, `tsc --noEmit` | 39 passed (6 new); no type errors |
+| Real window on Linux (Xvfb), two A3 PDFs with 4 layers, furniture moved and a dimension added | 5 changes with all layers on; A-FURN off and Compare again: 1 change (the dimension), furniture gone from the sheet; File defaults and Compare again: back to 5 |
+
+### Next actions
+
+1. Real CAD-exported PDFs with layers (owner input needed).
+2. Owner review of the stacked branches.
+
 ## 2026-12-29: First real plan; low-resolution and coloured images (branch `feature/sheet-matching`, continued)
 
 Yaman had no real drawings and asked me to find some online. Public

@@ -128,19 +128,26 @@ pub fn compare_bytes(
         }
     }
     let t0 = Instant::now();
+    // Layer choices change what is rendered, never the documents' identity:
+    // the sources keep the SHA-256 of the files as given.
+    let mut layer_notes = layer_notes(original.bytes, revised.bytes, &settings.layers);
+    let render_a = with_layers(original.bytes, &settings.layers, "original", &mut layer_notes);
+    let render_b = with_layers(revised.bytes, &settings.layers, "revised", &mut layer_notes);
     progress(Stage::ImportOriginal);
-    let a = plandiff_import::import_page_bytes(original.bytes, original.file_name, original.page, settings.render_dpi, &limits)?;
+    let mut a = plandiff_import::import_page_bytes(&render_a, original.file_name, original.page, settings.render_dpi, &limits)?;
+    a.source.sha256 = contracts::sha256_hex(original.bytes);
     cancel.check()?;
     progress(Stage::ImportRevised);
-    let b = plandiff_import::import_page_bytes(revised.bytes, revised.file_name, revised.page, settings.render_dpi, &limits)?;
+    let mut b = plandiff_import::import_page_bytes(&render_b, revised.file_name, revised.page, settings.render_dpi, &limits)?;
+    b.source.sha256 = contracts::sha256_hex(revised.bytes);
     cancel.check()?;
     // Native content is extracted only when both sides are PDFs.
     let native = if (settings.vector_compare || settings.text_compare)
         && a.source.format == contracts::SourceFormat::Pdf
         && b.source.format == contracts::SourceFormat::Pdf
     {
-        let ca = plandiff_import::extract_page_content(original.bytes, original.page, settings.render_dpi, &limits);
-        let cb = plandiff_import::extract_page_content(revised.bytes, revised.page, settings.render_dpi, &limits);
+        let ca = plandiff_import::extract_page_content(&render_a, original.page, settings.render_dpi, &limits);
+        let cb = plandiff_import::extract_page_content(&render_b, revised.page, settings.render_dpi, &limits);
         match (ca, cb) {
             (Ok(ca), Ok(cb)) => Native::Both(ca, cb),
             _ => Native::Failed,
@@ -151,9 +158,47 @@ pub fn compare_bytes(
     cancel.check()?;
     let import_ms = t0.elapsed().as_secs_f64() * 1000.0;
     let mut c = compare_pages_with_native(a, b, native, settings, cancel, progress)?;
+    c.result.analysis.notes.extend(layer_notes);
     c.result.timings.import_ms = import_ms;
     c.result.timings.total_ms += import_ms;
     Ok(c)
+}
+
+/// Bytes to render with the layer choices; a file they cannot be applied to
+/// (for example an encrypted PDF) is compared with its own default layers.
+fn with_layers<'b>(bytes: &'b [u8], choices: &[contracts::LayerChoice], which: &str, notes: &mut Vec<String>) -> std::borrow::Cow<'b, [u8]> {
+    match plandiff_import::apply_layer_choices(bytes, choices) {
+        Ok(b) => b,
+        Err(e) => {
+            notes.push(format!("The layer choices could not be applied to the {which} document ({e}); its own default layers were compared."));
+            std::borrow::Cow::Borrowed(bytes)
+        }
+    }
+}
+
+/// Plain-language notes on the layer choices of a comparison.
+fn layer_notes(a: &[u8], b: &[u8], choices: &[contracts::LayerChoice]) -> Vec<String> {
+    if choices.is_empty() {
+        return Vec::new();
+    }
+    let names = |bytes: &[u8]| -> std::collections::HashSet<String> {
+        plandiff_import::list_layers(bytes).unwrap_or_default().into_iter().map(|l| l.name).collect()
+    };
+    let (la, lb) = (names(a), names(b));
+    let list = |visible: bool| choices.iter().filter(|c| c.visible == visible).map(|c| c.name.as_str()).collect::<Vec<_>>().join(", ");
+    let mut notes = Vec::new();
+    let (hidden, shown) = (list(false), list(true));
+    if !hidden.is_empty() {
+        notes.push(format!("PDF layers turned off by the reviewer: {hidden}."));
+    }
+    if !shown.is_empty() {
+        notes.push(format!("PDF layers turned on by the reviewer: {shown}."));
+    }
+    let missing: Vec<&str> = choices.iter().filter(|c| !la.contains(&c.name) || !lb.contains(&c.name)).map(|c| c.name.as_str()).collect();
+    if !missing.is_empty() {
+        notes.push(format!("Not in both revisions, so not applied to both: {}.", missing.join(", ")));
+    }
+    notes
 }
 
 /// Native PDF content available for a sheet pair.
@@ -423,7 +468,36 @@ pub fn rerun_settings(
     ignore_regions: Option<Vec<Rect>>,
     control_points: Option<Vec<(Point, Point)>>,
 ) -> Result<ComparisonSettings, String> {
+    rerun_settings_with_layers(previous, ignore_regions, control_points, None)
+}
+
+/// Most layer choices accepted for one comparison.
+pub const MAX_LAYER_CHOICES: usize = 500;
+
+/// [`rerun_settings`] with PDF layer choices: `layers` replaces the choices
+/// (names trimmed, empty names dropped, one choice per name, sorted so the
+/// comparison id does not depend on click order). An empty list returns to
+/// each file's default layers.
+pub fn rerun_settings_with_layers(
+    previous: &ComparisonResult,
+    ignore_regions: Option<Vec<Rect>>,
+    control_points: Option<Vec<(Point, Point)>>,
+    layers: Option<Vec<contracts::LayerChoice>>,
+) -> Result<ComparisonSettings, String> {
     let mut settings = previous.settings.clone();
+    if let Some(choices) = layers {
+        if choices.len() > MAX_LAYER_CHOICES {
+            return Err(format!("at most {MAX_LAYER_CHOICES} layer choices are supported"));
+        }
+        let mut by_name = std::collections::BTreeMap::new();
+        for c in choices {
+            let name = c.name.trim().to_string();
+            if !name.is_empty() && name.chars().count() <= 200 {
+                by_name.insert(name, c.visible);
+            }
+        }
+        settings.layers = by_name.into_iter().map(|(name, visible)| contracts::LayerChoice { name, visible }).collect();
+    }
     let (w, h) = (previous.revised.width_px as f64, previous.revised.height_px as f64);
     if let Some(regions) = ignore_regions {
         if regions.len() > MAX_IGNORE_REGIONS {

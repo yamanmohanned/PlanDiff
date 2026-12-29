@@ -112,7 +112,15 @@
   as a comparison: about 4 to 5 s for an A1 vector PDF). An unreviewed
   comparison is replaced; a reviewed one is kept and the new result is added
   after it, so decisions are never moved onto different records.
-- No layer controls (turning PDF layers on and off) yet.
+- PDF layers (optional content groups) are turned on or off for the whole
+  file by name. Visibility rules that depend on several layers at once
+  (/VE expressions and /OCMD with /AnyOff or /AllOn policies), layers nested
+  in the file's layer tree and layer locks are not offered separately.
+- Layers cannot be changed in encrypted PDFs; the comparison then uses the
+  file's own default layers and says why.
+- The layer update was checked on files with classic cross-reference tables and
+  with cross-reference streams made here; not yet on real CAD exports (none
+  were available).
 
 ## Platform and release
 

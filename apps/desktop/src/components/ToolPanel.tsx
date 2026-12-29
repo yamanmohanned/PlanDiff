@@ -1,5 +1,7 @@
 import type { Point } from "../contracts";
 import { useStore } from "../state/store";
+import { choicesFor, filterRows, layerRows, sameChoices } from "../state/layers";
+import { useState } from "react";
 import { formatMeasurement, measure, parseScale, previewAlignment, sameRegions, TOOLS } from "../viewer/tools";
 
 /** Workspace tools floating over the drawing. */
@@ -63,6 +65,8 @@ export function ToolPanel() {
         </div>
       )}
 
+      {tool === "layers" && <LayersBody busy={busy} />}
+
       {tool === "align" && (
         <div className="tool-body">
           <div className="readout">Alignment now: {manual ? "manual points" : "automatic"}</div>
@@ -89,6 +93,49 @@ export function ToolPanel() {
           {manual && <button className="btn ghost sm" disabled={busy} onClick={() => void rerun({ controlPoints: [] })}>Return to automatic alignment</button>}
         </div>
       )}
+    </div>
+  );
+}
+
+/** PDF layers of both revisions, matched by name. */
+function LayersBody({ busy }: { busy: boolean }) {
+  const { result, layerInfo, layerError, layerDraft, setLayerDraft, rerun } = useStore();
+  const [query, setQuery] = useState("");
+  if (layerError) return <div className="tool-body"><p className="tool-note error">{layerError}</p></div>;
+  if (!result || !layerInfo) return <div className="tool-body"><p className="tool-note">Reading the layers…</p></div>;
+  const rows = layerRows(layerInfo, layerDraft);
+  if (rows.length === 0) {
+    return <div className="tool-body"><p className="tool-note" data-testid="no-layers">Neither document has PDF layers. Layers come from CAD exports that keep them (often called optional content).</p></div>;
+  }
+  const wanted = choicesFor(rows);
+  const current = result.settings.layers ?? [];
+  const changed = !sameChoices(wanted, current);
+  const shown = filterRows(rows, query);
+  const hiddenCount = rows.filter((r) => r.visible === false).length;
+  const setAll = (visible: boolean) => setLayerDraft(Object.fromEntries(rows.map((r) => [r.name, visible])));
+  return (
+    <div className="tool-body">
+      <div className="readout">{rows.length} layer{rows.length === 1 ? "" : "s"}, {hiddenCount} off{changed ? " (not applied yet)" : ""}</div>
+      {rows.length > 8 && <input className="layer-filter" placeholder="Find a layer" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Find a layer" />}
+      <ul className="layer-list" data-testid="layer-list">
+        {shown.map((r) => (
+          <li key={r.name}>
+            <label title={r.name}>
+              <input type="checkbox" checked={r.visible === true} ref={(el) => { if (el) el.indeterminate = r.visible === null; }} disabled={busy} onChange={(e) => setLayerDraft({ ...layerDraft, [r.name]: e.target.checked })} />
+              <span className="layer-name">{r.name}</span>
+              {r.original === null && <span className="layer-tag">revised only</span>}
+              {r.revised === null && <span className="layer-tag">original only</span>}
+              {r.visible === null && <span className="layer-tag" title="On in one document, off in the other, as each file sets it">differs</span>}
+            </label>
+          </li>
+        ))}
+      </ul>
+      <div className="tool-actions">
+        <button className="btn sm" disabled={busy} onClick={() => setAll(true)}>All on</button>
+        <button className="btn sm" disabled={busy} onClick={() => setLayerDraft(Object.fromEntries(rows.map((r) => [r.name, null])))} title="Each file's own layer settings">File defaults</button>
+        <button className="btn primary sm" disabled={busy || !changed} onClick={() => void rerun({ layers: wanted })}>Compare again</button>
+      </div>
+      <p className="tool-note">Layers are matched by name in both documents. Lines and text on a layer that is off are left out of the comparison; the files themselves are not changed. Reviewed comparisons are kept; the new result is added beside them.</p>
     </div>
   );
 }

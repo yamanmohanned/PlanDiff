@@ -397,3 +397,34 @@ fn low_resolution_coloured_plans_keep_false_changes_rare() {
     assert!(false_total <= 6, "false changes {false_total}");
     assert!(found_total * 100 >= truth_total * 60, "found {found_total} of {truth_total}");
 }
+
+/// PDF layers: a moved piece of furniture is reported with all layers on and
+/// disappears when the furniture layer is turned off; documents keep their
+/// identity; the choice is part of the comparison id and stated in the notes.
+#[test]
+fn hidden_layers_are_left_out_of_the_comparison() {
+    let a = plandiff_import::layers_test_pdf(0.0);
+    let b = plandiff_import::layers_test_pdf(40.0);
+    let run = |s: &ComparisonSettings| {
+        compare_bytes(SourceBytes { bytes: &a, file_name: "a.pdf", page: 0 }, SourceBytes { bytes: &b, file_name: "b.pdf", page: 0 }, s, &CancelToken::new(), &|_| {}).unwrap()
+    };
+    let all = run(&ComparisonSettings::default());
+    assert!(!all.result.changes.is_empty(), "the moved furniture is a change");
+    let prev = all.result.clone();
+    let s = rerun_settings_with_layers(&prev, None, None, Some(vec![
+        plandiff_contracts::LayerChoice { name: " FURNITURE ".into(), visible: false },
+        plandiff_contracts::LayerChoice { name: "".into(), visible: false },
+    ]))
+    .unwrap();
+    assert_eq!(s.layers, vec![plandiff_contracts::LayerChoice { name: "FURNITURE".into(), visible: false }]);
+    let hidden = run(&s);
+    assert!(hidden.result.changes.is_empty(), "{:?}", hidden.result.changes);
+    assert_eq!(hidden.result.original.sha256, plandiff_contracts::sha256_hex(&a));
+    assert_eq!(hidden.result.revised.sha256, plandiff_contracts::sha256_hex(&b));
+    assert_ne!(hidden.result.comparison_id, all.result.comparison_id);
+    assert!(hidden.result.analysis.notes.iter().any(|n| n == "PDF layers turned off by the reviewer: FURNITURE."));
+    // Default settings serialise without a layers entry (earlier ids unchanged).
+    assert!(!serde_json::to_string(&ComparisonSettings::default()).unwrap().contains("layers"));
+    // Back to the files' defaults.
+    assert!(rerun_settings_with_layers(&hidden.result, None, None, Some(vec![])).unwrap().layers.is_empty());
+}

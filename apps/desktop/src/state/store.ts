@@ -4,6 +4,7 @@ import { api, pickProjectSavePath, pickProjectToOpen, type LayerName } from "../
 import { suggestedFileName } from "./project";
 import type { Tool } from "../viewer/tools";
 import { pairsToCompare } from "./sets";
+import type { ComparisonLayers, LayerChoice } from "./layers";
 import { EMPTY_FILTER, type ChangeFilter } from "./filters";
 
 export type ViewMode = "overlay" | "side" | "swipe" | "blink" | "original" | "revised" | "changes" | "heatmap";
@@ -107,7 +108,13 @@ interface State {
   compareAll: () => Promise<void>;
   stopBatch: () => void;
   /** Compare the current comparison's documents again with new ignore areas or a manual alignment. */
-  rerun: (change: { ignoreRegions?: Rect[]; controlPoints?: [Point, Point][] }) => Promise<void>;
+  rerun: (change: { ignoreRegions?: Rect[]; controlPoints?: [Point, Point][]; layers?: LayerChoice[] }) => Promise<void>;
+  // PDF layers of the comparison on screen
+  layerInfo: (ComparisonLayers & { comparisonId: string }) | null;
+  layerError: string | null;
+  layerDraft: Record<string, boolean | null>;
+  loadLayers: () => Promise<void>;
+  setLayerDraft: (d: Record<string, boolean | null>) => void;
 }
 
 const saved = (k: string, d: string) => (typeof localStorage !== "undefined" ? localStorage.getItem(k) ?? d : d);
@@ -362,6 +369,7 @@ export const useStore = create<State>((set, get) => ({
   setTool: (tool) => {
     set({ tool });
     if (tool === "align" && get().result && get().mode !== "side") get().setMode("side");
+    if (tool === "layers") void get().loadLayers();
   },
   setLoupeZoom: (loupeZoom) => set({ loupeZoom: Math.min(16, Math.max(1.5, loupeZoom)) }),
   setIgnoreDraft: (ignoreDraft) => set({ ignoreDraft }),
@@ -370,6 +378,22 @@ export const useStore = create<State>((set, get) => ({
   setDrawingScale: (drawingScale) => {
     localStorage.setItem("plandiff.drawingScale", drawingScale);
     set({ drawingScale });
+  },
+  layerInfo: null,
+  layerError: null,
+  layerDraft: {},
+  setLayerDraft: (layerDraft) => set({ layerDraft }),
+  loadLayers: async () => {
+    const id = get().result?.comparison_id;
+    if (!id) return;
+    if (get().layerInfo?.comparisonId === id) return;
+    try {
+      const info = await api.comparisonLayers(id);
+      if (get().result?.comparison_id !== id) return;
+      set({ layerInfo: { ...info, comparisonId: id }, layerError: null, layerDraft: {} });
+    } catch (e) {
+      set({ layerInfo: null, layerError: `The layers could not be read: ${String(e)}` });
+    }
   },
   rerun: async (change) => {
     const current = get().result;
@@ -394,7 +418,8 @@ export const useStore = create<State>((set, get) => ({
 // Tool drafts follow the comparison on screen.
 useStore.subscribe((s, prev) => {
   if (s.result?.comparison_id !== prev.result?.comparison_id) {
-    useStore.setState({ ignoreDraft: s.result?.settings.ignore_regions ?? [], alignPairs: [], measureLine: null });
+    useStore.setState({ ignoreDraft: s.result?.settings.ignore_regions ?? [], alignPairs: [], measureLine: null, layerInfo: null, layerError: null, layerDraft: {} });
+    if (s.tool === "layers" && s.result) void useStore.getState().loadLayers();
   }
 });
 

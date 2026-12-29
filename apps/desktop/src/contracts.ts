@@ -24,6 +24,8 @@ export interface ComparisonSettings {
   min_region_pixels: number; ink_contrast: number; denoise: boolean; ignore_regions: Rect[];
   manual_transform: SimilarityTransform | null;
   vector_compare: boolean; vector_tolerance_px: number; text_compare: boolean;
+  /** PDF layers turned on or off by the reviewer (absent: each file's defaults). */
+  layers?: { name: string; visible: boolean }[];
 }
 
 export interface RegistrationReport {

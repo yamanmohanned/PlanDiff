@@ -34,6 +34,7 @@
 | 14 | Cancellation leaves the project consistent | `cancellation_returns_error_and_no_result`, `cancelled_comparison_leaves_the_project_unchanged`, `failed_save_at_any_step_keeps_the_previous_file` (injected failure after each save step) |
 | 16 | Ignore areas and manual alignment (workspace tools) | `ignore_regions_suppress_changes_in_every_analysis_and_only_there`, `manual_alignment_from_control_points_matches_automatic_alignment`, `rerun_settings_from_viewer_points_and_areas`, `rerun_replaces_unreviewed_and_keeps_reviewed_comparisons`, `reports_state_manual_alignment_and_ignore_areas`; viewer maths in `src/viewer/tools.test.ts`; desktop checked in a real window |
 | 17 | Low-resolution coloured images (real-world finding) | `low_resolution_coloured_plans_keep_false_changes_rare` (six degraded synthetic pairs with fills, 72 DPI, JPEG, rotation); real plan scored with `tests/realworld/score.py` (image not in the repository) |
+| 18 | PDF layers on and off | `layers_are_listed_with_names_and_defaults`, `hiding_and_showing_layers_changes_rendering_and_geometry`, `files_with_cross_reference_streams_take_the_update`, `choices_that_change_nothing_return_the_same_bytes` (document-import); `hidden_layers_are_left_out_of_the_comparison` (core); `reports_state_manual_alignment_and_ignore_areas` (reports); `state/layers.test.ts` (desktop); checked in the real window on Linux |
 | 15 | Malformed files fail safely | `truncated_png_fails_safely`, `garbage_pdf_fails_safely`, `rejects_unknown_bytes` |
 
 ## Metrics

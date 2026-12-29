@@ -77,6 +77,18 @@ pub struct ComparisonSettings {
     /// Compare native PDF text when both sources carry it.
     #[serde(default = "yes")]
     pub text_compare: bool,
+    /// PDF layers turned on or off by the reviewer, matched by name in both
+    /// revisions. Empty: each file's own default layers. Left out of the
+    /// stored settings when empty, so earlier comparison ids are unchanged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub layers: Vec<LayerChoice>,
+}
+
+/// A reviewer's choice for one PDF layer (optional content group).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct LayerChoice {
+    pub name: String,
+    pub visible: bool,
 }
 
 fn yes() -> bool {
@@ -101,6 +113,7 @@ impl Default for ComparisonSettings {
             vector_compare: true,
             vector_tolerance_px: 0.6,
             text_compare: true,
+            layers: Vec::new(),
         }
     }
 }

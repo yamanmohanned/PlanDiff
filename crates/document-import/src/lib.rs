@@ -6,6 +6,7 @@
 //! * decoders run behind `catch_unwind` so a malformed file yields an error, not a crash;
 //! * PDF content is only rasterized: scripts, actions, links and embedded files are ignored.
 
+mod layers;
 mod pdf;
 mod pdf_content;
 mod raster;
@@ -15,6 +16,7 @@ use plandiff_image::Gray;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+pub use layers::{LayerChoice, PdfLayer, MAX_LAYERS};
 pub use pdf::{inspect_pdf, PdfPageInfo};
 pub use pdf_content::{extract_page_content, PageContent, Segment, TextGlyph};
 
@@ -131,6 +133,30 @@ fn read_bounded(path: &Path, limits: &ImportLimits) -> Result<Vec<u8>, ImportErr
         });
     }
     Ok(std::fs::read(path)?)
+}
+
+/// A small PDF with "WALLS", "FURNITURE" and "NOTES" layers, the furniture
+/// moved right by `furniture_shift` points (for tests in other crates).
+#[doc(hidden)]
+pub fn layers_test_pdf(furniture_shift: f32) -> Vec<u8> {
+    layers::layered_test_pdf(false, furniture_shift)
+}
+
+/// The layers a PDF declares (empty for other formats and PDFs without layers).
+pub fn list_layers(bytes: &[u8]) -> Result<Vec<PdfLayer>, ImportError> {
+    if detect_format(bytes) != Some(SourceFormat::Pdf) {
+        return Ok(Vec::new());
+    }
+    guarded(|| layers::list_layers(bytes))
+}
+
+/// Bytes to render with layer choices applied (unchanged for other formats,
+/// for no choices, or when the choices match the file's defaults).
+pub fn apply_layer_choices<'a>(bytes: &'a [u8], choices: &[LayerChoice]) -> Result<std::borrow::Cow<'a, [u8]>, ImportError> {
+    if choices.is_empty() || detect_format(bytes) != Some(SourceFormat::Pdf) {
+        return Ok(std::borrow::Cow::Borrowed(bytes));
+    }
+    guarded(|| layers::apply_layer_choices(bytes, choices))
 }
 
 /// Run a decoder, turning panics inside third-party parsers into `Malformed`.

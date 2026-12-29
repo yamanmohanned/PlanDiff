@@ -377,7 +377,7 @@ export function Viewer({ onStatus }: { onStatus: (s: ViewerStatus) => void }) {
           const p = local(e);
           const nearSwipe = mode === "swipe" && tool !== "measure" && tool !== "ignore" && Math.abs(p.x - swipe * size.w) < 14;
           // Middle button or Space+drag always pans; the drawing tools use the left button.
-          const pan = e.button === 1 || spaceDown.current || tool === "pan" || tool === "loupe" || tool === "align";
+          const pan = e.button === 1 || spaceDown.current || tool === "pan" || tool === "loupe" || tool === "align" || tool === "layers";
           drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false, swipe: nearSwipe, pan, start: toSheet(view, { x: p.px, y: p.py }), pane: p.x - p.px };
         }}
         onPointerMove={(e) => {

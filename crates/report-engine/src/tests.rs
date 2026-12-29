@@ -250,9 +250,16 @@ fn reports_state_manual_alignment_and_ignore_areas() {
     assert!(reviewer_settings(&r).is_empty());
     r.settings.manual_transform = Some(r.registration.transform);
     r.settings.ignore_regions = vec![plandiff_contracts::Rect::new(100.0, 100.0, 400.0, 260.0), plandiff_contracts::Rect::new(900.0, 50.0, 1000.0, 120.0)];
+    r.settings.layers = vec![
+        plandiff_contracts::LayerChoice { name: "FURNITURE".into(), visible: false },
+        plandiff_contracts::LayerChoice { name: "GRID".into(), visible: false },
+        plandiff_contracts::LayerChoice { name: "NOTES".into(), visible: true },
+    ];
     let lines = reviewer_settings(&r);
-    assert_eq!(lines.len(), 2);
+    assert_eq!(lines.len(), 4);
     assert!(lines[1].starts_with("2 areas of the sheet were left out"));
+    assert_eq!(lines[2], "PDF layers turned off by the reviewer, so not compared: FURNITURE, GRID.");
+    assert_eq!(lines[3], "PDF layers turned on by the reviewer: NOTES.");
     for sheet in [None, Some(&f.overlay)] {
         let pdf = to_pdf(&r, &ctx(true), sheet);
         validate_pdf(&r, &ctx(true), &pdf).unwrap();
@@ -270,4 +277,5 @@ fn reports_state_manual_alignment_and_ignore_areas() {
     let cell = |k: &str| sheet.rows().find(|row| row[0].to_string() == k).map(|row| row[1].to_string());
     assert_eq!(cell("Alignment method").as_deref(), Some("Set by the reviewer from picked points"));
     assert_eq!(cell("Ignore areas").as_deref(), Some("2"));
+    assert_eq!(cell("PDF layers").as_deref(), Some("FURNITURE off, GRID off, NOTES on"));
 }
