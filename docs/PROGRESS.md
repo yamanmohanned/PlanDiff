@@ -30,6 +30,7 @@ Resume from here. Keep entries short and evidence-based.
 |---|---|
 | `cargo test --release --workspace` | 110 passed, 0 failed (6 new) |
 | `npx vitest run`, `tsc --noEmit` | 39 passed (6 new); no type errors |
+| GitHub CI run 52565166075 (commit ba1c541) | All jobs passed: engine tests, Ubuntu desktop build, Windows desktop build and unsigned bundle |
 | Real window on Linux (Xvfb), two A3 PDFs with 4 layers, furniture moved and a dimension added | 5 changes with all layers on; A-FURN off and Compare again: 1 change (the dimension), furniture gone from the sheet; File defaults and Compare again: back to 5 |
 
 ### Next actions
