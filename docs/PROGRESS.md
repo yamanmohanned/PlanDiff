@@ -29,6 +29,7 @@ Resume from here. Keep entries short and evidence-based.
 | `cargo test --release --workspace --exclude plandiff-desktop` | 88 passed, 0 failed (20 report tests, 10 new; font coverage tested for Arabic, Persian, Hebrew, Cyrillic, Greek and drawing symbols) |
 | `pnpm test` / `pnpm build` | 16 passed / OK |
 | Real window on Linux (Xvfb) | Typed an Arabic reviewer name and comment, exported the PDF from the app (validated before writing) |
+| GitHub CI run 52447644617 (commit 78b41f8) | All jobs passed: engine tests, Ubuntu desktop build, Windows desktop build and unsigned bundle |
 | Independent reader | poppler `pdftotext` returns the exact Arabic words and the number 6830 in place; `pdffonts` shows both fonts embedded, subset, with text maps; rendering in `docs/images/report-pdf-arabic.png` |
 | Report timings (release) | A1 pair: PDF 255 ms (146 KB), validate 19 ms; demo pair with Arabic comments: PDF 33 ms (116 KB), validate 19 ms |
 | Desktop binary | 27.2 MB (24.7 MB before; fonts add about 1.5 MB) |
