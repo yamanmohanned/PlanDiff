@@ -2,6 +2,57 @@
 
 Resume from here. Keep entries short and evidence-based.
 
+## 2026-12-29: M7 workspace tools (branch `feature/m7-workspace-tools`)
+
+**Base:** `feature/arabic-pdf-reports` at c231f89. Started on Yaman's pick
+"workspace tools". Same environment and single model as below.
+
+### Implemented
+
+- Viewer tools (`apps/desktop/src/viewer/tools.ts`, `components/ToolPanel.tsx`),
+  keys V, M, L, I, A; Esc returns to Select; Space or the middle button pans:
+  - Magnifier: circle at 2 to 16x drawn from the full-resolution layers in
+    every view mode; Shift+scroll changes the zoom.
+  - Measure: drag a line; pixels, paper mm from the sheet DPI, real length at a
+    typed drawing scale (1:N, kept between sessions); Shift snaps to horizontal
+    or vertical.
+  - Ignore area: drag rectangles, click one to remove it, "Compare again".
+  - Align: side-by-side view, click a point on the aligned original then the
+    same point on the revised (magnifier shown while picking); preview of
+    shift, rotation, scale and, with three or more pairs, the largest miss;
+    "Compare with these points" and "Return to automatic alignment".
+- Engine: `plandiff_core::rerun_settings` (clamps areas to the sheet, drops
+  slivers and NaN; maps picked points back through the current alignment and
+  fits the manual transform; refuses coincident points and scales outside
+  0.2 to 5). `Project::add_rerun` replaces an unreviewed comparison, adds the new
+  one after a reviewed one, returns the saved result for settings compared
+  before.
+- Desktop command `rerun_comparison` (cancellable, from the embedded drawings).
+- Project list and alignment panel show "manual alignment" and ignore-area counts.
+- Reports: PDF states manual alignment and ignored areas and hatches the areas
+  on the sheet image; Excel Summary has "Alignment method" and "Ignore areas".
+
+### Verified results
+
+| Check | Result |
+|---|---|
+| `cargo test --release --workspace` | 93 passed, 0 failed (5 new: ignore areas in every analysis, manual alignment from points, re-run settings, re-run placement, report statements) |
+| `pnpm test` / `pnpm build` / `tsc` | 30 passed (14 new) / OK / OK |
+| Real window on Linux (Xvfb), demo pair | Magnifier, measure and ignore area work; drawing one ignore area over the removed wall gave 6 changes instead of 7 and replaced the unreviewed comparison; after confirming one change, two picked point pairs gave a manual-alignment comparison with the same 7 changes, added beside the reviewed one; PDF exported from the app states the ignore area |
+| Measuring check | Grid A to B measured in the app: 395.1 px = 66.9 mm on paper = 6.690 m at 1:100; the generator's true distance is 6.683 m (0.1 % off, mouse placement at 44 % zoom) |
+| Re-run timings (release, `/tmp/rerunbench`) | A1 vector pair (4966 x 3507 px): compare 5.0 s; with one ignore area 4.5 s (6 to 5 changes, none inside the area); manual alignment 3.9 s (same 6 changes). Demo pair: 0.74 / 0.77 / 0.40 s |
+
+Not verified: Windows runtime. Clicks are as precise as one screen pixel at the
+current zoom. The synthetic generator prints dimension labels at ten times the
+real millimetres (a test-data quirk; it does not affect comparisons).
+
+### Next actions
+
+1. Owner review of the six stacked branches.
+2. Sheet matching for multi-page sets (scenario 11).
+3. PDF layer controls; tiled rendering for A0.
+4. Optional: Noto Sans Arabic for a more refined Arabic typeface.
+
 ## 2026-12-29: Arabic and right-to-left text in PDF reports (branch `feature/arabic-pdf-reports`)
 
 **Base:** `feature/m8-reports-history` at 2b02b8b. Started on Yaman's request

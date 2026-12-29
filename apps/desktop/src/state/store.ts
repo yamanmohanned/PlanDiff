@@ -1,7 +1,8 @@
 import { create } from "zustand";
-import type { ChangeRecord, ComparisonResult, DocumentInfo, OpenedProject, ProjectInfo, RecoveryEntry, ReportSettings, ReviewStatus } from "../contracts";
+import type { Point, Rect, ChangeRecord, ComparisonResult, DocumentInfo, OpenedProject, ProjectInfo, RecoveryEntry, ReportSettings, ReviewStatus } from "../contracts";
 import { api, pickProjectSavePath, pickProjectToOpen, type LayerName } from "../api";
 import { suggestedFileName } from "./project";
+import type { Tool } from "../viewer/tools";
 import { EMPTY_FILTER, type ChangeFilter } from "./filters";
 
 export type ViewMode = "overlay" | "side" | "swipe" | "blink" | "original" | "revised" | "changes" | "heatmap";
@@ -77,6 +78,25 @@ interface State {
   restoreRecovery: (id: string) => Promise<void>;
   discardRecovery: (id: string) => Promise<void>;
   dismissNotes: () => void;
+
+  // Workspace tools
+  tool: Tool;
+  loupeZoom: number;
+  /** Ignore areas being edited (revised-sheet px); starts as the comparison's own. */
+  ignoreDraft: Rect[];
+  /** Picked point pairs: aligned original (as shown) -> revised. A pair may wait for its second point. */
+  alignPairs: { a: Point | null; b: Point | null }[];
+  measureLine: { a: Point; b: Point } | null;
+  /** Drawing scale 1:N for real-world lengths. */
+  drawingScale: string;
+  setTool: (t: Tool) => void;
+  setLoupeZoom: (z: number) => void;
+  setIgnoreDraft: (r: Rect[]) => void;
+  setAlignPairs: (p: { a: Point | null; b: Point | null }[]) => void;
+  setMeasureLine: (m: { a: Point; b: Point } | null) => void;
+  setDrawingScale: (s: string) => void;
+  /** Compare the current comparison's documents again with new ignore areas or a manual alignment. */
+  rerun: (change: { ignoreRegions?: Rect[]; controlPoints?: [Point, Point][] }) => Promise<void>;
 }
 
 const saved = (k: string, d: string) => (typeof localStorage !== "undefined" ? localStorage.getItem(k) ?? d : d);
@@ -276,7 +296,51 @@ export const useStore = create<State>((set, get) => ({
     set((s) => ({ recovery: s.recovery.filter((r) => r.projectId !== id) }));
   },
   dismissNotes: () => set({ notes: [] }),
+
+  tool: "pan",
+  loupeZoom: 4,
+  ignoreDraft: [],
+  alignPairs: [],
+  measureLine: null,
+  drawingScale: saved("plandiff.drawingScale", ""),
+  setTool: (tool) => {
+    set({ tool });
+    if (tool === "align" && get().result && get().mode !== "side") get().setMode("side");
+  },
+  setLoupeZoom: (loupeZoom) => set({ loupeZoom: Math.min(16, Math.max(1.5, loupeZoom)) }),
+  setIgnoreDraft: (ignoreDraft) => set({ ignoreDraft }),
+  setAlignPairs: (alignPairs) => set({ alignPairs }),
+  setMeasureLine: (measureLine) => set({ measureLine }),
+  setDrawingScale: (drawingScale) => {
+    localStorage.setItem("plandiff.drawingScale", drawingScale);
+    set({ drawingScale });
+  },
+  rerun: async (change) => {
+    const current = get().result;
+    if (!current || get().phase === "running") return;
+    const jobId = `rerun-${Date.now()}`;
+    set({ phase: "running", stage: "import_original", jobId, error: null });
+    try {
+      const { result } = await api.rerun({ jobId, comparisonId: current.comparison_id, ...change });
+      if (get().jobId !== jobId) return;
+      set({ result, layers: {}, selectedId: null, phase: "done", stage: null, jobId: null });
+      get().setMode(get().mode);
+      await get().refreshProject();
+    } catch (e) {
+      if (get().jobId !== jobId) return;
+      const msg = String(e);
+      const cancelled = msg.includes("cancelled");
+      set({ phase: "done", stage: null, jobId: null, error: cancelled ? null : `The comparison was not run again: ${msg}` });
+    }
+  },
 }));
+
+// Tool drafts follow the comparison on screen.
+useStore.subscribe((s, prev) => {
+  if (s.result?.comparison_id !== prev.result?.comparison_id) {
+    useStore.setState({ ignoreDraft: s.result?.settings.ignore_regions ?? [], alignPairs: [], measureLine: null });
+  }
+});
 
 /** Show an opened project: its first comparison is selected and its evidence rebuilt. */
 function applyOpened(o: OpenedProject) {

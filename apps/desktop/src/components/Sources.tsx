@@ -66,13 +66,14 @@ export function SourcesPanel() {
             {reg.quality === "reliable" ? "Reliable" : reg.quality === "questionable" ? "Questionable" : "Unreliable"}
           </div>
           <dl className="kv">
-            <dt>Transform</dt><dd>{reg.kind}</dd>
+            <dt>Transform</dt><dd>{reg.kind === "manual" ? "manual points" : reg.kind}</dd>
             <dt>Scale</dt><dd>{reg.scale.toFixed(4)}</dd>
             <dt>Rotation</dt><dd>{reg.rotation_deg.toFixed(3)}°</dd>
             <dt>Inliers</dt><dd>{(reg.inlier_ratio * 100).toFixed(1)}%</dd>
             <dt>Residual</dt><dd title="Median / 90th percentile">{reg.median_residual_px.toFixed(2)} / {reg.p90_residual_px.toFixed(2)} px</dd>
             <dt>Overlap</dt><dd>{(reg.overlap_coverage * 100).toFixed(1)}%</dd>
             <dt>Resolution</dt><dd>{result.revised.dpi ? `${result.revised.dpi.toFixed(0)} DPI` : "unknown"}</dd>
+            <dt>Ignore areas</dt><dd>{result.settings.ignore_regions.length || "none"}</dd>
             <dt>Time</dt><dd>{(result.timings.total_ms / 1000).toFixed(2)} s</dd>
           </dl>
         </section>

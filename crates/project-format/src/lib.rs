@@ -24,7 +24,7 @@
 //!   file. Comparison results with an older result schema are upgraded on load
 //!   (new fields take their documented defaults) and reported in the notes.
 
-use plandiff_contracts::{now_ms, sha256_hex, stable_id, ComparisonResult, ENGINE_VERSION, SCHEMA_VERSION};
+use plandiff_contracts::{now_ms, sha256_hex, stable_id, ComparisonResult, ReviewStatus, ENGINE_VERSION, SCHEMA_VERSION};
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -128,6 +128,17 @@ impl EmbeddedSource {
     }
 }
 
+/// Where [`Project::add_rerun`] put a re-run comparison.
+#[derive(Debug, Clone, PartialEq)]
+pub enum RerunPlacement {
+    /// The earlier comparison had no review decisions or comments and was replaced.
+    Replaced,
+    /// The earlier comparison was reviewed and is kept; the new one follows it.
+    AddedBeside,
+    /// These settings were compared before; that saved comparison is returned.
+    AlreadyPresent(ComparisonResult),
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Project {
     pub meta: ProjectMeta,
@@ -173,6 +184,34 @@ impl Project {
         match self.comparisons.iter_mut().find(|c| c.comparison_id == result.comparison_id) {
             Some(slot) => *slot = result,
             None => self.comparisons.push(result),
+        }
+    }
+
+    /// Add a comparison made by re-running `previous` with changed settings
+    /// (ignore areas, manual alignment). A result with the same id that is
+    /// already in the project wins and is returned as saved. Otherwise the new
+    /// result replaces `previous` when nobody has reviewed or commented on it,
+    /// and is placed right after it when someone has, so review decisions are
+    /// never lost or carried onto different records.
+    pub fn add_rerun(&mut self, previous: &str, result: ComparisonResult) -> RerunPlacement {
+        if let Some(existing) = self.comparisons.iter().find(|c| c.comparison_id == result.comparison_id) {
+            return RerunPlacement::AlreadyPresent(existing.clone());
+        }
+        let reviewed = |c: &ComparisonResult| c.changes.iter().any(|ch| ch.review_status != ReviewStatus::Pending || !ch.comments.is_empty());
+        match self.comparisons.iter().position(|c| c.comparison_id == previous) {
+            Some(i) if !reviewed(&self.comparisons[i]) => {
+                self.comparisons[i] = result;
+                self.prune_sources();
+                RerunPlacement::Replaced
+            }
+            Some(i) => {
+                self.comparisons.insert(i + 1, result);
+                RerunPlacement::AddedBeside
+            }
+            None => {
+                self.comparisons.push(result);
+                RerunPlacement::AddedBeside
+            }
         }
     }
 

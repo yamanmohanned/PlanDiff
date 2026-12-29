@@ -46,3 +46,14 @@ describe("project helpers", () => {
     expect(formatBytes(5 * 1024 * 1024)).toBe("5.0 MB");
   });
 });
+
+import { settingsTags } from "./project";
+describe("settings tags", () => {
+  it("names manual alignment and ignore areas", () => {
+    const base = { manual_transform: null, ignore_regions: [] } as unknown as ComparisonResult["settings"];
+    expect(settingsTags({ settings: base })).toEqual([]);
+    const r = { x0: 0, y0: 0, x1: 5, y1: 5 };
+    expect(settingsTags({ settings: { ...base, ignore_regions: [r] } })).toEqual(["1 ignore area"]);
+    expect(settingsTags({ settings: { ...base, ignore_regions: [r, r], manual_transform: { a: 1, b: 0, tx: 0, ty: 0 } } })).toEqual(["manual alignment", "2 ignore areas"]);
+  });
+});

@@ -7,7 +7,7 @@
 pub mod report;
 
 use plandiff_contracts::{
-    now_ms, stable_id, ComparisonResult, ComparisonSettings, RegistrationQuality, StageTimings, ENGINE_VERSION,
+    now_ms, stable_id, ComparisonResult, ComparisonSettings, Point, Rect, RegistrationQuality, StageTimings, ENGINE_VERSION,
     SCHEMA_VERSION,
 };
 use plandiff_image::Gray;
@@ -363,5 +363,55 @@ pub fn page_from_raster(raster: Gray, file_name: &str, dpi: Option<f64>) -> Impo
     }
 }
 
+
+/// Most ignore areas and alignment points accepted for one comparison.
+pub const MAX_IGNORE_REGIONS: usize = 200;
+pub const MAX_CONTROL_POINTS: usize = 20;
+
+/// Settings for comparing `previous`'s documents again.
+///
+/// `ignore_regions` (revised-sheet px) replaces the ignore areas; areas are
+/// clamped to the sheet and slivers under 1 px dropped. `control_points` are
+/// pairs (point on the aligned original as the viewer shows it, same point on
+/// the revised sheet); they are mapped back to the original sheet through the
+/// alignment that produced the view, and fitted as the manual alignment. An
+/// empty list returns to automatic alignment. `None` keeps the current value.
+pub fn rerun_settings(
+    previous: &ComparisonResult,
+    ignore_regions: Option<Vec<Rect>>,
+    control_points: Option<Vec<(Point, Point)>>,
+) -> Result<ComparisonSettings, String> {
+    let mut settings = previous.settings.clone();
+    let (w, h) = (previous.revised.width_px as f64, previous.revised.height_px as f64);
+    if let Some(regions) = ignore_regions {
+        if regions.len() > MAX_IGNORE_REGIONS {
+            return Err(format!("at most {MAX_IGNORE_REGIONS} ignore areas are supported"));
+        }
+        settings.ignore_regions = regions
+            .into_iter()
+            .filter(|r| [r.x0, r.y0, r.x1, r.y1].iter().all(|v| v.is_finite()))
+            .map(|r| Rect::new(r.x0.min(r.x1).clamp(0.0, w), r.y0.min(r.y1).clamp(0.0, h), r.x0.max(r.x1).clamp(0.0, w), r.y0.max(r.y1).clamp(0.0, h)))
+            .filter(|r| r.width() >= 1.0 && r.height() >= 1.0)
+            .collect();
+    }
+    if let Some(points) = control_points {
+        if points.is_empty() {
+            settings.manual_transform = None;
+        } else {
+            let finite = |p: &Point| p.x.is_finite() && p.y.is_finite();
+            if points.len() > MAX_CONTROL_POINTS || !points.iter().all(|(p, q)| finite(p) && finite(q)) {
+                return Err(format!("give 1 to {MAX_CONTROL_POINTS} point pairs"));
+            }
+            let inv = previous.registration.inverse_transform;
+            let pairs: Vec<_> = points.iter().map(|(p, q)| (inv.apply(*p), *q)).collect();
+            let t = registration::transform_from_control_points(&pairs).ok_or("the points do not define an alignment (two points of a pair may coincide)")?;
+            if !t.is_finite() || !(0.2..=5.0).contains(&t.scale()) {
+                return Err("the points give an implausible alignment (scale out of range); check that each pair marks the same spot".into());
+            }
+            settings.manual_transform = Some(t);
+        }
+    }
+    Ok(settings)
+}
 #[cfg(test)]
 mod tests;

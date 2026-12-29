@@ -66,9 +66,25 @@
   is for orientation, not for measuring. It is included only when the
   comparison's drawings are loaded in the app.
 - Report times are printed in UTC.
-- Manual alignment is available in the CLI only, not in the UI.
-- No magnifier, measurement tool, layer controls or ignore-region drawing in the
-  UI yet; the engine supports ignore regions.
+- Workspace tools (magnifier, measuring, ignore areas, manual alignment) are in
+  the app. Points and measuring ends land where the mouse is, so their accuracy
+  is one screen pixel at the current zoom (2.3 sheet px at 44%); zoom in for
+  precise work. The magnifier shows detail but does not refine a click.
+- Measured lengths are exact only as far as the sheet resolution is known: PDFs
+  and images that record their DPI give paper millimetres; other images give
+  pixels only. Real lengths assume the drawing scale typed by the reviewer and
+  a sheet printed at 100%; check one known dimension first.
+- Ignore areas are rectangles on the revised sheet. A change that only partly
+  overlaps an area is still reported from its part outside the area.
+- Manual alignment fits shift, rotation and uniform scale (similarity) to the
+  picked pairs; it cannot correct skew, perspective or uneven stretching of a
+  scanned sheet. With three or more pairs the largest miss is shown before the
+  re-run.
+- Changing ignore areas or the alignment compares the drawings again (same time
+  as a comparison: about 4 to 5 s for an A1 vector PDF). An unreviewed
+  comparison is replaced; a reviewed one is kept and the new result is added
+  after it, so decisions are never moved onto different records.
+- No layer controls (turning PDF layers on and off) yet.
 
 ## Platform and release
 

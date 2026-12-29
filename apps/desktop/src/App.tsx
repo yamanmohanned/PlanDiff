@@ -11,6 +11,8 @@ import { Dialogs } from "./components/Dialogs";
 import { HistoryPanel } from "./components/HistoryPanel";
 import { reviewHistory } from "./state/history";
 import { Viewer, type ViewerStatus } from "./viewer/Viewer";
+import { ToolPanel } from "./components/ToolPanel";
+import { TOOLS } from "./viewer/tools";
 
 export function App() {
   const theme = useStore((s) => s.theme);
@@ -82,6 +84,8 @@ export function App() {
       const k = e.key.toLowerCase();
       const mode = VIEW_MODES.find((m) => m.key === e.key);
       if (mode) return s.setMode(mode.id);
+      const tool = TOOLS.find((t) => t.key.toLowerCase() === k && !e.shiftKey && !e.altKey);
+      if (tool) return s.setTool(tool.id);
       if (k === "j" || k === "n" || e.key === "ArrowDown") { e.preventDefault(); s.select(step(list, s.selectedId, 1)); }
       else if (k === "k" || k === "p" || e.key === "ArrowUp") { e.preventDefault(); s.select(step(list, s.selectedId, -1)); }
       else if (k === "f") window.dispatchEvent(new Event("plandiff-fit"));
@@ -89,7 +93,10 @@ export function App() {
       else if (s.selectedId && k === "d") void s.review(s.selectedId, "dismissed");
       else if (s.selectedId && k === "q") void s.review(s.selectedId, "requires_clarification");
       else if (s.selectedId && k === "r") void s.review(s.selectedId, "resolved");
-      else if (e.key === "Escape") s.select(null, false);
+      else if (e.key === "Escape") {
+        if (s.tool !== "pan") s.setTool("pan");
+        else s.select(null, false);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -127,6 +134,7 @@ export function App() {
         <SourcesPanel />
         <main className="stage">
           <Viewer onStatus={setStatus} />
+          <ToolPanel />
           {error && <div className="toast error" role="alert" onClick={() => useStore.setState({ error: null })}>{error}</div>}
           {!isTauri() && <div className="toast">Running outside the desktop shell: file access is unavailable.</div>}
         </main>

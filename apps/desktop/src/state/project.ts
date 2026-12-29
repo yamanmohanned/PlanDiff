@@ -41,3 +41,12 @@ export function formatBytes(n: number): string {
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
+
+/** Short notes on settings a reviewer changed, to tell re-runs of one pair apart. */
+export function settingsTags(r: Pick<ComparisonResult, "settings">): string[] {
+  const tags: string[] = [];
+  if (r.settings.manual_transform) tags.push("manual alignment");
+  const n = r.settings.ignore_regions.length;
+  if (n > 0) tags.push(`${n} ignore area${n === 1 ? "" : "s"}`);
+  return tags;
+}

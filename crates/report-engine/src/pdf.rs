@@ -1,7 +1,7 @@
 //! PDF review report (A4 landscape, standard Helvetica, no embedded fonts).
 
 use crate::shaping::{font, shape, width, wrap};
-use crate::{format_utc, location, report_records, review_history, status_label, text_change, ReportContext, STATUSES};
+use crate::{format_utc, location, reviewer_settings, report_records, review_history, status_label, text_change, ReportContext, STATUSES};
 use image::RgbaImage;
 use miniz_oxide::deflate::compress_to_vec_zlib;
 use pdf_writer::types::{CidFontType, FontFlags, SystemInfo, UnicodeCmap};
@@ -349,6 +349,9 @@ pub(crate) fn build(result: &ComparisonResult, ctx: &ReportContext, sheet: Sheet
         9.0,
         false,
     );
+    for line in reviewer_settings(result) {
+        d.paragraph(&line, 9.0, [0.0, 0.0, 0.0]);
+    }
     for w in reg.warnings.iter().chain(&result.warnings) {
         d.paragraph(&format!("Warning: {w}"), 9.0, [0.6, 0.35, 0.0]);
     }
@@ -421,6 +424,32 @@ pub(crate) fn build(result: &ComparisonResult, ctx: &ReportContext, sheet: Sheet
             c.set_line_width(0.5);
             c.rect(ox, oy, pw, ph);
             c.stroke();
+        }
+        for r in &result.settings.ignore_regions {
+            let (x0, y0) = (ox + r.x0 as f32 * s, oy + ph - r.y1 as f32 * s);
+            let (bw, bh) = (((r.x1 - r.x0) as f32 * s).max(1.0), ((r.y1 - r.y0) as f32 * s).max(1.0));
+            let c = d.page();
+            // Diagonal hatching inside the area.
+            c.save_state();
+            c.rect(x0, y0, bw, bh);
+            c.clip_nonzero();
+            c.end_path();
+            c.set_stroke_gray(0.55);
+            c.set_line_width(0.4);
+            let mut t = -bh;
+            while t < bw {
+                c.move_to(x0 + t, y0);
+                c.line_to(x0 + t + bh, y0 + bh);
+                t += 4.0;
+            }
+            c.stroke();
+            c.restore_state();
+            c.set_stroke_gray(0.4);
+            c.set_line_width(0.6);
+            c.set_dash_pattern([3.0, 2.0], 0.0);
+            c.rect(x0, y0, bw, bh);
+            c.stroke();
+            c.set_dash_pattern([], 0.0);
         }
         for (n, ch) in &records {
             let b = ch.bounds_revised;

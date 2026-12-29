@@ -438,3 +438,45 @@ fn sources_are_deduplicated_and_pruned() {
     p.prune_sources();
     assert!(p.sources.is_empty());
 }
+
+/// Re-running a comparison with new settings never loses review work: an
+/// unreviewed comparison is replaced, a reviewed one is kept and the new one
+/// placed after it, and settings compared before return the saved result.
+#[test]
+fn rerun_replaces_unreviewed_and_keeps_reviewed_comparisons() {
+    let f = fixture();
+    let mut rerun = f.result.clone();
+    rerun.comparison_id = "cmp-rerun".into();
+    rerun.settings.ignore_regions = vec![plandiff_contracts::Rect::new(10.0, 10.0, 50.0, 50.0)];
+
+    // Unreviewed: replaced in place.
+    let mut p = Project::new("p");
+    p.add_source(EmbeddedSource::new("a.pdf", f.a.clone()));
+    p.add_source(EmbeddedSource::new("b.pdf", f.b.clone()));
+    p.upsert_comparison(f.result.clone());
+    assert_eq!(p.add_rerun(&f.result.comparison_id, rerun.clone()), RerunPlacement::Replaced);
+    assert_eq!(p.comparisons.len(), 1);
+    assert_eq!(p.comparisons[0].comparison_id, "cmp-rerun");
+    assert_eq!(p.sources.len(), 2, "the re-run uses the same documents");
+
+    // Reviewed: kept, new one right after it.
+    let mut p = reviewed_project();
+    let mut other = f.result.clone();
+    other.comparison_id = "cmp-other".into();
+    p.upsert_comparison(other);
+    let before = p.comparisons[0].clone();
+    assert_eq!(p.add_rerun(&before.comparison_id, rerun.clone()), RerunPlacement::AddedBeside);
+    let ids: Vec<_> = p.comparisons.iter().map(|c| c.comparison_id.as_str()).collect();
+    assert_eq!(ids, [before.comparison_id.as_str(), "cmp-rerun", "cmp-other"]);
+    assert_eq!(p.comparisons[0], before, "review decisions untouched");
+
+    // Same settings again: the saved comparison (with its own reviews) comes back.
+    let mut again = rerun.clone();
+    again.changes.clear();
+    match p.add_rerun(&before.comparison_id, again) {
+        RerunPlacement::AlreadyPresent(c) => assert_eq!(c, rerun),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(p.comparisons.len(), 3);
+    p.check_references().unwrap();
+}

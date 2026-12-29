@@ -1,6 +1,6 @@
 use plandiff_contracts::{now_ms, ChangeRecord, ComparisonResult, ComparisonSettings, ReviewComment, ReviewEvent, ReviewStatus};
 use plandiff_core::{compare_bytes, png_gray, png_rgba, report, CancelToken, Comparison, SourceBytes, Stage};
-use plandiff_project::{EmbeddedSource, OpenReport, Project, ReportSettings};
+use plandiff_project::{EmbeddedSource, OpenReport, Project, ReportSettings, RerunPlacement};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -549,6 +549,79 @@ pub async fn load_evidence(app: AppHandle, state: State<'_, AppState>, job_id: S
     comparison.result = saved;
     state.evidence.lock().map_err(err)?.insert(comparison_id.clone(), Evidence { comparison, layer_cache: HashMap::new() });
     Ok(EvidenceCheck { comparison_id, matches_saved, note })
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RerunRequest {
+    job_id: String,
+    comparison_id: String,
+    /// Replace the ignore areas (revised-sheet pixels). `None` keeps them.
+    ignore_regions: Option<Vec<plandiff_contracts::Rect>>,
+    /// Manual alignment from point pairs: (point on the aligned original as
+    /// shown, matching point on the revised sheet). `None` keeps the current
+    /// alignment; an empty list returns to automatic alignment.
+    control_points: Option<Vec<(plandiff_contracts::Point, plandiff_contracts::Point)>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Rerun {
+    result: ComparisonResult,
+    /// The earlier comparison was replaced (it had no review decisions or
+    /// comments); otherwise both are kept in the project.
+    replaced: bool,
+}
+
+/// Compare a saved comparison's documents again with changed ignore areas or
+/// a manual alignment. The new comparison joins the project; the earlier one
+/// is replaced only when nobody has reviewed it, so decisions are never lost
+/// or moved onto different records.
+#[tauri::command]
+pub async fn rerun_comparison(app: AppHandle, state: State<'_, AppState>, request: RerunRequest) -> Result<Rerun, String> {
+    let (saved, a, b) = {
+        let doc = state.doc.lock().map_err(err)?;
+        let r = doc.project.comparisons.iter().find(|c| c.comparison_id == request.comparison_id).ok_or("unknown comparison")?.clone();
+        let a = doc.project.source(&r.original.sha256).ok_or("the original document is missing from the project")?.clone();
+        let b = doc.project.source(&r.revised.sha256).ok_or("the revised document is missing from the project")?.clone();
+        (r, a, b)
+    };
+    let settings = plandiff_core::rerun_settings(&saved, request.ignore_regions, request.control_points)?;
+    let s = saved.clone();
+    let st = settings.clone();
+    let mut comparison = run_job(&app, &state, &request.job_id, move |token, progress| {
+        compare_bytes(
+            SourceBytes { bytes: &a.bytes, file_name: &s.original.file_name, page: s.original.page_index },
+            SourceBytes { bytes: &b.bytes, file_name: &s.revised.file_name, page: s.revised.page_index },
+            &st,
+            token,
+            progress,
+        )
+        .map_err(err)
+    })
+    .await?;
+    let (result, replaced) = {
+        let mut doc = state.doc.lock().map_err(err)?;
+        match doc.project.add_rerun(&saved.comparison_id, comparison.result.clone()) {
+            RerunPlacement::AlreadyPresent(existing) => {
+                // These exact settings were compared before: show that comparison as saved.
+                comparison.result = existing.clone();
+                (existing, false)
+            }
+            placement => {
+                doc.touch();
+                (comparison.result.clone(), placement == RerunPlacement::Replaced)
+            }
+        }
+    };
+    {
+        let mut ev = state.evidence.lock().map_err(err)?;
+        if replaced {
+            ev.remove(&saved.comparison_id);
+        }
+        ev.insert(result.comparison_id.clone(), Evidence { comparison, layer_cache: HashMap::new() });
+    }
+    Ok(Rerun { result, replaced })
 }
 
 // ---------------------------------------------------------------- autosave and recovery

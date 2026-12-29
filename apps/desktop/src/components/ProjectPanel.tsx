@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useStore } from "../state/store";
-import { baseName, comparisonLabel, formatBytes, reviewProgress } from "../state/project";
+import { baseName, comparisonLabel, formatBytes, reviewProgress, settingsTags } from "../state/project";
 
 /** Project name, its comparisons and its report settings. */
 export function ProjectPanel() {
@@ -43,7 +43,7 @@ export function ProjectPanel() {
               <li key={c.comparison_id} className={on ? "on" : ""}>
                 <button className="cmp" disabled={running} aria-current={on} onClick={() => void selectComparison(c.comparison_id)} title={comparisonLabel(c)}>
                   <span className="cmp-label">{comparisonLabel(c)}</span>
-                  <span className="cmp-meta">{total} change{total === 1 ? "" : "s"} · {decided}/{total} reviewed</span>
+                  <span className="cmp-meta">{total} change{total === 1 ? "" : "s"} · {decided}/{total} reviewed{settingsTags(c).map((t) => ` · ${t}`).join("")}</span>
                 </button>
                 <button
                   className={`btn ghost sm${armed === c.comparison_id ? " danger" : ""}`}

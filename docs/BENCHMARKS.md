@@ -5,6 +5,18 @@ All numbers below were measured on 2026-12-28 in a cloud Linux container
 commit that added this file. They are **synthetic** results; real-world
 validation has not been done (see `KNOWN_LIMITATIONS.md`).
 
+## Workspace tools re-run (2026-12-29, Linux container, release build)
+
+Re-running a comparison from embedded drawings with changed settings
+(`/tmp/rerunbench`, `compare_bytes` + `rerun_settings`):
+
+| Pair | Default | One ignore area | Manual alignment (two pairs) |
+|---|---|---|---|
+| A1 vector PDF, 4966 x 3507 px | 5.0 s, 6 changes | 4.5 s, 5 changes (none inside the area) | 3.9 s, 6 changes |
+| Demo A3 vector PDF, 1753 x 1240 px | 0.74 s, 7 changes | 0.77 s, 6 changes | 0.40 s, 7 changes |
+
+Manual alignment skips automatic registration, hence the shorter time.
+
 ## PDF reports with embedded font and shaping (2026-12-29)
 
 Same harness as M8 reports; single runs, release build.

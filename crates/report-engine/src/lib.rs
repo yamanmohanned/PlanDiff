@@ -149,5 +149,24 @@ pub fn text_change(c: &ChangeRecord) -> String {
     }
 }
 
+
+/// Plain-language lines on settings the reviewer changed (manual alignment,
+/// ignore areas), shown in every report so a reader knows what was not compared.
+pub fn reviewer_settings(result: &ComparisonResult) -> Vec<String> {
+    let mut out = Vec::new();
+    if result.settings.manual_transform.is_some() {
+        out.push("The alignment was set by the reviewer from matching points picked on both sheets, not found automatically.".to_string());
+    }
+    let n = result.settings.ignore_regions.len();
+    if n > 0 {
+        out.push(format!(
+            "{n} area{} of the sheet {} left out of the comparison by the reviewer (shaded on the sheet); changes inside {} are not reported.",
+            if n == 1 { "" } else { "s" },
+            if n == 1 { "was" } else { "were" },
+            if n == 1 { "it" } else { "them" },
+        ));
+    }
+    out
+}
 #[cfg(test)]
 mod tests;

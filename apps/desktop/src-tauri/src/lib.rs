@@ -33,6 +33,7 @@ pub fn run() {
             commands::save_project,
             commands::open_project,
             commands::load_evidence,
+            commands::rerun_comparison,
             commands::autosave,
             commands::list_recovery,
             commands::restore_recovery,

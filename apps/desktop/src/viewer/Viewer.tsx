@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CATEGORY_GLYPH, type ChangeCategory, type ChangeRecord, type Rect } from "../contracts";
+import { CATEGORY_GLYPH, type ChangeCategory, type ChangeRecord, type Point, type Rect } from "../contracts";
 import { useStore } from "../state/store";
 import { visibleChanges } from "../state/filters";
 import { fitRect, hitTest, lerpViewport, toSheet, zoomAt, type Viewport } from "./viewport";
+import { clampRect, constrainEnd, formatMeasurement, measure, normRect, parseScale, regionAt } from "./tools";
 
 export const CATEGORY_COLOR: Record<ChangeCategory, string> = {
   added: "#16a05c", removed: "#d63031", modified: "#e0a100", moved_candidate: "#3d8bfd",
@@ -24,10 +25,14 @@ export function Viewer({ onStatus }: { onStatus: (s: ViewerStatus) => void }) {
   const [view, setView] = useState<Viewport>({ scale: 0.5, x: 40, y: 40 });
   const [swipe, setSwipe] = useState(0.5);
   const [blinkOn, setBlinkOn] = useState(false);
-  const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean; swipe: boolean } | null>(null);
+  const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean; swipe: boolean; pan: boolean; start: Point; pane: number } | null>(null);
+  const [hover, setHover] = useState<{ x: number; y: number; px: number; ox: number } | null>(null);
+  const [rubber, setRubber] = useState<Rect | null>(null);
+  const spaceDown = useRef(false);
   const anim = useRef<number | null>(null);
 
   const { result, layers, mode, selectedId, focusToken, filter, theme, changeOpacity, select } = useStore();
+  const { tool, loupeZoom, ignoreDraft, alignPairs, measureLine, drawingScale } = useStore();
   const changes = useMemo(() => (result ? visibleChanges(result.changes, filter) : []), [result, filter]);
   const sheet = result ? { w: result.revised.width_px, h: result.revised.height_px } : null;
   const split = mode === "side";
@@ -40,6 +45,14 @@ export function Viewer({ onStatus }: { onStatus: (s: ViewerStatus) => void }) {
     const ro = new ResizeObserver(([e]) => setSize({ w: Math.max(1, e.contentRect.width), h: Math.max(1, e.contentRect.height) }));
     ro.observe(el);
     return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => { if (e.code === "Space" && !(e.target instanceof HTMLInputElement)) spaceDown.current = true; };
+    const up = (e: KeyboardEvent) => { if (e.code === "Space") spaceDown.current = false; };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
   }, []);
 
   const animateTo = useCallback((target: Viewport) => {
@@ -84,8 +97,10 @@ export function Viewer({ onStatus }: { onStatus: (s: ViewerStatus) => void }) {
     return () => clearInterval(id);
   }, [mode]);
 
+  const currentView = view;
   // Render.
   useEffect(() => {
+    const viewNow: Viewport = currentView;
     const cv = canvasRef.current;
     if (!cv) return;
     const dpr = window.devicePixelRatio || 1;
@@ -99,6 +114,7 @@ export function Viewer({ onStatus }: { onStatus: (s: ViewerStatus) => void }) {
     ctx.fillRect(0, 0, size.w, size.h);
     if (!sheet) return;
 
+    let view: Viewport = viewNow;
     const drawSheet = (img: ImageBitmap | undefined, ox: number, alpha = 1) => {
       ctx.save();
       ctx.beginPath();
@@ -159,6 +175,7 @@ export function Viewer({ onStatus }: { onStatus: (s: ViewerStatus) => void }) {
     };
 
     const label = (text: string, x: number) => {
+      if (view !== viewNow) return;
       ctx.font = "600 11px 'Inter', 'Segoe UI', system-ui, sans-serif";
       const w = ctx.measureText(text).width + 14;
       ctx.fillStyle = "rgba(14,16,19,0.78)";
@@ -169,6 +186,7 @@ export function Viewer({ onStatus }: { onStatus: (s: ViewerStatus) => void }) {
       ctx.fillText(text, x + 7, 20);
     };
 
+    const scene = (labels: boolean) => {
     switch (mode) {
       case "overlay":
         drawSheet(layers.overlay, 0);
@@ -194,11 +212,13 @@ export function Viewer({ onStatus }: { onStatus: (s: ViewerStatus) => void }) {
         drawSheet(layers.original, 0);
         ctx.restore();
         drawBoxes(0);
-        ctx.fillStyle = "#4d8dff";
-        ctx.fillRect(sx - 1, 0, 2, size.h);
-        ctx.beginPath();
-        ctx.arc(sx, size.h / 2, 9, 0, Math.PI * 2);
-        ctx.fill();
+        if (labels) {
+          ctx.fillStyle = "#4d8dff";
+          ctx.fillRect(sx - 1, 0, 2, size.h);
+          ctx.beginPath();
+          ctx.arc(sx, size.h / 2, 9, 0, Math.PI * 2);
+          ctx.fill();
+        }
         label("Revised", 10);
         label("Original", Math.min(size.w - 90, sx + 10));
         break;
@@ -226,7 +246,105 @@ export function Viewer({ onStatus }: { onStatus: (s: ViewerStatus) => void }) {
         drawBoxes(0);
         break;
     }
-  }, [size, view, layers, mode, changes, selectedId, swipe, blinkOn, theme, changeOpacity, sheet?.w, sheet?.h, paneW]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Workspace tool marks, in sheet coordinates on every pane.
+    const panes = split ? [0, paneW] : [0];
+    for (const ox of panes) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(ox, 0, paneW, size.h);
+      ctx.clip();
+      const sx = (p: Point) => ({ x: ox + view.x + p.x * view.scale, y: view.y + p.y * view.scale });
+      const box = (r: Rect, stroke: string, fill: string, dash: number[]) => {
+        const a = sx({ x: r.x0, y: r.y0 });
+        const w = (r.x1 - r.x0) * view.scale, h = (r.y1 - r.y0) * view.scale;
+        ctx.fillStyle = fill;
+        ctx.fillRect(a.x, a.y, w, h);
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash(dash);
+        ctx.strokeRect(a.x, a.y, w, h);
+        ctx.setLineDash([]);
+      };
+      const showIgnore = tool === "ignore" ? ignoreDraft : (result?.settings.ignore_regions ?? []);
+      for (const r of showIgnore) box(r, "#8a93a3", "rgba(138,147,163,0.28)", [5, 4]);
+      if (rubber && (tool === "ignore")) box(rubber, "#4d8dff", "rgba(77,141,255,0.15)", [5, 4]);
+      if (measureLine && (tool === "measure" || labels)) {
+        if (tool === "measure") {
+          const a = sx(measureLine.a), b = sx(measureLine.b);
+          ctx.strokeStyle = "#ff8a3d";
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+          for (const p of [a, b]) { ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2); ctx.fillStyle = "#ff8a3d"; ctx.fill(); }
+          if (labels) {
+            const m = measure(measureLine.a, measureLine.b, result?.revised.dpi ?? null, parseScale(drawingScale));
+            const text = formatMeasurement(m);
+            ctx.font = "600 11px 'Inter', 'Segoe UI', system-ui, sans-serif";
+            const w = ctx.measureText(text).width + 12;
+            const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+            ctx.fillStyle = "rgba(14,16,19,0.85)";
+            ctx.fillRect(mx - w / 2, my - 26, w, 18);
+            ctx.fillStyle = "#ffd2b3";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(text, mx, my - 17);
+          }
+        }
+      }
+      if (tool === "align") {
+        alignPairs.forEach((pr, i) => {
+          const p = ox === 0 ? pr.a : pr.b;
+          if (!p) return;
+          const q = sx(p);
+          ctx.strokeStyle = ox === 0 ? "#ff5fa2" : "#2ed3b7";
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(q.x, q.y, 9, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(q.x - 14, q.y); ctx.lineTo(q.x + 14, q.y); ctx.moveTo(q.x, q.y - 14); ctx.lineTo(q.x, q.y + 14); ctx.stroke();
+          if (labels) {
+            ctx.font = "700 11px 'Inter', 'Segoe UI', system-ui, sans-serif";
+            ctx.fillStyle = ctx.strokeStyle;
+            ctx.textAlign = "left";
+            ctx.textBaseline = "bottom";
+            ctx.fillText(String(i + 1), q.x + 11, q.y - 8);
+          }
+        });
+      }
+      ctx.restore();
+    }
+    };
+    scene(true);
+    // Magnifier: the same scene drawn at a higher zoom inside a circle around the cursor.
+    if ((tool === "loupe" || tool === "align") && hover) {
+      const R = tool === "align" ? 80 : 110;
+      view = zoomAt(viewNow, { x: hover.px, y: hover.y }, loupeZoom);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(hover.x, hover.y, R, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = css.getPropertyValue("--canvas-bg").trim() || "#16181d";
+      ctx.fillRect(hover.x - R, hover.y - R, 2 * R, 2 * R);
+      const keep = split;
+      if (keep) { ctx.beginPath(); ctx.rect(hover.ox, 0, paneW, size.h); ctx.clip(); }
+      scene(false);
+      ctx.restore();
+      ctx.strokeStyle = "#4d8dff";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(hover.x, hover.y, R, 0, Math.PI * 2); ctx.stroke();
+      ctx.font = "600 10px 'Inter', 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = "#4d8dff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillText(`${loupeZoom}×`, hover.x, hover.y + R + 4);
+      // Centre mark: the exact point a click picks.
+      ctx.strokeStyle = "rgba(77,141,255,0.9)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(hover.x - 12, hover.y); ctx.lineTo(hover.x - 3, hover.y);
+      ctx.moveTo(hover.x + 3, hover.y); ctx.lineTo(hover.x + 12, hover.y);
+      ctx.moveTo(hover.x, hover.y - 12); ctx.lineTo(hover.x, hover.y - 3);
+      ctx.moveTo(hover.x, hover.y + 3); ctx.lineTo(hover.x, hover.y + 12);
+      ctx.stroke();
+    }
+  }, [size, view, layers, mode, changes, selectedId, swipe, blinkOn, theme, changeOpacity, sheet?.w, sheet?.h, paneW, tool, hover, loupeZoom, ignoreDraft, rubber, alignPairs, measureLine, drawingScale]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { onStatus({ zoom: view.scale, cursor: null }); }, [view.scale]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -242,9 +360,14 @@ export function Viewer({ onStatus }: { onStatus: (s: ViewerStatus) => void }) {
     <div ref={wrapRef} className="viewer" data-testid="viewer">
       <canvas
         ref={canvasRef}
-        style={{ width: size.w, height: size.h, cursor: drag.current?.moved ? "grabbing" : mode === "swipe" ? "ew-resize" : "crosshair" }}
+        style={{ width: size.w, height: size.h, cursor: drag.current?.moved && drag.current.pan ? "grabbing" : tool === "loupe" ? "none" : mode === "swipe" && tool === "pan" ? "ew-resize" : "crosshair" }}
         onWheel={(e) => {
           if (!sheet) return;
+          if (tool === "loupe" && e.shiftKey) {
+            const st = useStore.getState();
+            st.setLoupeZoom(st.loupeZoom * (e.deltaY < 0 ? 1.25 : 0.8));
+            return;
+          }
           const p = local(e);
           const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
           setView((v) => zoomAt(v, { x: p.px, y: p.py }, factor));
@@ -252,12 +375,15 @@ export function Viewer({ onStatus }: { onStatus: (s: ViewerStatus) => void }) {
         onPointerDown={(e) => {
           (e.target as HTMLElement).setPointerCapture(e.pointerId);
           const p = local(e);
-          const nearSwipe = mode === "swipe" && Math.abs(p.x - swipe * size.w) < 14;
-          drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false, swipe: nearSwipe };
+          const nearSwipe = mode === "swipe" && tool !== "measure" && tool !== "ignore" && Math.abs(p.x - swipe * size.w) < 14;
+          // Middle button or Space+drag always pans; the drawing tools use the left button.
+          const pan = e.button === 1 || spaceDown.current || tool === "pan" || tool === "loupe" || tool === "align";
+          drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false, swipe: nearSwipe, pan, start: toSheet(view, { x: p.px, y: p.py }), pane: p.x - p.px };
         }}
         onPointerMove={(e) => {
           const p = local(e);
           const s = toSheet(view, { x: p.px, y: p.py });
+          setHover(tool === "loupe" || tool === "align" ? { x: p.x, y: p.y, px: p.px, ox: p.x - p.px } : null);
           onStatus({ zoom: view.scale, cursor: sheet && s.x >= 0 && s.y >= 0 && s.x <= sheet.w && s.y <= sheet.h ? s : null });
           const d = drag.current;
           if (!d) return;
@@ -265,17 +391,48 @@ export function Viewer({ onStatus }: { onStatus: (s: ViewerStatus) => void }) {
           const dy = e.clientY - d.y;
           if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
           if (d.swipe) setSwipe(Math.min(0.98, Math.max(0.02, p.x / size.w)));
-          else if (d.moved) setView((v) => ({ ...v, x: d.vx + dx, y: d.vy + dy }));
+          else if (d.pan) { if (d.moved) setView((v) => ({ ...v, x: d.vx + dx, y: d.vy + dy })); }
+          else if (d.moved && tool === "measure") useStore.getState().setMeasureLine({ a: d.start, b: constrainEnd(d.start, s, e.shiftKey) });
+          else if (d.moved && tool === "ignore") setRubber(normRect(d.start, s));
         }}
+        onPointerLeave={() => setHover(null)}
         onPointerUp={(e) => {
           const d = drag.current;
           drag.current = null;
-          if (d && !d.moved && !d.swipe) {
-            const p = local(e);
-            const s = toSheet(view, { x: p.px, y: p.py });
-            const hit = hitTest<ChangeRecord>(changes, s, 6 / view.scale);
-            select(hit ? hit.id : null, false);
+          if (!d || d.swipe) return;
+          const p = local(e);
+          const s = toSheet(view, { x: p.px, y: p.py });
+          const st = useStore.getState();
+          if (tool === "ignore" && !d.pan) {
+            setRubber(null);
+            if (!sheet) return;
+            if (d.moved) {
+              const r = clampRect(normRect(d.start, s), sheet.w, sheet.h, 4);
+              if (r) st.setIgnoreDraft([...st.ignoreDraft, r]);
+            } else {
+              // A click on an area removes it.
+              const i = regionAt(st.ignoreDraft, s, 4 / view.scale);
+              if (i >= 0) st.setIgnoreDraft(st.ignoreDraft.filter((_, k) => k !== i));
+            }
+            return;
           }
+          if (tool === "measure" && !d.pan) {
+            if (!d.moved) st.setMeasureLine(null);
+            return;
+          }
+          if (d.moved) return;
+          if (tool === "align") {
+            if (!sheet || s.x < 0 || s.y < 0 || s.x > sheet.w || s.y > sheet.h) return;
+            const left = !split || d.pane === 0;
+            const pairs = st.alignPairs.map((x) => ({ ...x }));
+            const open = pairs.findIndex((x) => (left ? x.a === null : x.b === null));
+            if (open >= 0) pairs[open] = left ? { ...pairs[open], a: s } : { ...pairs[open], b: s };
+            else if (pairs.length < 20) pairs.push(left ? { a: s, b: null } : { a: null, b: s });
+            st.setAlignPairs(pairs);
+            return;
+          }
+          const hit = hitTest<ChangeRecord>(changes, s, 6 / view.scale);
+          select(hit ? hit.id : null, false);
         }}
         onDoubleClick={() => fitPage()}
       />

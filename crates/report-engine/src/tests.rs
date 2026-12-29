@@ -240,3 +240,34 @@ fn category_and_status_labels_fit_their_pdf_columns() {
     assert!(crate::shaping::width(widest, crate::pdf::TABLE_SIZE, false) <= cols[1] - 6.0);
     assert!(crate::shaping::width(widest, crate::pdf::TABLE_SIZE, false) <= crate::pdf::HISTORY_COLS[3] - 6.0);
 }
+
+/// Reports say when the reviewer aligned the sheets by hand or left areas out,
+/// and still validate against the records.
+#[test]
+fn reports_state_manual_alignment_and_ignore_areas() {
+    let f = fixture();
+    let mut r = f.result.clone();
+    assert!(reviewer_settings(&r).is_empty());
+    r.settings.manual_transform = Some(r.registration.transform);
+    r.settings.ignore_regions = vec![plandiff_contracts::Rect::new(100.0, 100.0, 400.0, 260.0), plandiff_contracts::Rect::new(900.0, 50.0, 1000.0, 120.0)];
+    let lines = reviewer_settings(&r);
+    assert_eq!(lines.len(), 2);
+    assert!(lines[1].starts_with("2 areas of the sheet were left out"));
+    for sheet in [None, Some(&f.overlay)] {
+        let pdf = to_pdf(&r, &ctx(true), sheet);
+        validate_pdf(&r, &ctx(true), &pdf).unwrap();
+        let squash = |s: &str| s.split_whitespace().collect::<String>();
+        let all: String = crate::pdf::read_pages(&pdf).unwrap().iter().map(|(t, _)| squash(t)).collect();
+        for l in &lines {
+            assert!(all.contains(&squash(l)), "missing: {l}");
+        }
+    }
+    let x = to_xlsx(&r, &ctx(true)).unwrap();
+    validate_xlsx(&r, &ctx(true), &x).unwrap();
+    use calamine::{open_workbook_from_rs, Reader, Xlsx};
+    let mut wb: Xlsx<_> = open_workbook_from_rs(std::io::Cursor::new(x)).unwrap();
+    let sheet = wb.worksheet_range("Summary").unwrap();
+    let cell = |k: &str| sheet.rows().find(|row| row[0].to_string() == k).map(|row| row[1].to_string());
+    assert_eq!(cell("Alignment method").as_deref(), Some("Set by the reviewer from picked points"));
+    assert_eq!(cell("Ignore areas").as_deref(), Some("2"));
+}

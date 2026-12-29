@@ -1,7 +1,7 @@
 //! Pipeline-level tests for the brief's mandatory scenarios.
 
 use super::*;
-use plandiff_contracts::{ChangeCategory, RegistrationQuality, TransformKind};
+use plandiff_contracts::{ChangeCategory, Point, RegistrationQuality, TransformKind};
 use plandiff_synth::{generate_pair, Degradation, PairSpec, Presentation};
 
 fn run(spec: &PairSpec) -> (Comparison, plandiff_synth::Pair) {
@@ -202,4 +202,109 @@ fn vector_geometry_catches_single_digit_stroke_edits() {
     assert!(!detected(&raster_only, &t.bounds), "fixture no longer exercises the raster limit");
     assert!(detected(&c, &t.bounds), "vector analysis missed {}", t.description);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Ignore regions drawn by the reviewer suppress changes inside them in every
+/// analysis (rendered image, vector geometry, PDF text) and nowhere else.
+#[test]
+fn ignore_regions_suppress_changes_in_every_analysis_and_only_there() {
+    use plandiff_synth::render::PdfOptions;
+    let pair = (121..200)
+        .map(|s| generate_pair(&PairSpec::clean(s, 5)))
+        .find(|p| p.truth.iter().any(|t| t.description.starts_with("dimension")))
+        .expect("a pair with a dimension edit");
+    let o = PdfOptions { native_text: true, equivalent_rewrite: false };
+    let (dir, pa, pb) = write_pdfs("ignore", &pair.original_scene, &pair.revised_scene, o, o);
+    let base = compare_files(&pa, 0, &pb, 0, &ComparisonSettings::default(), &CancelToken::new(), &|_| {}).unwrap();
+    let target = pair.truth.iter().find(|t| t.description.starts_with("dimension")).unwrap();
+    assert!(detected(&base, &target.bounds));
+    let region = target.bounds.inflate(10.0);
+    let settings = ComparisonSettings { ignore_regions: vec![region], ..Default::default() };
+    let c = compare_files(&pa, 0, &pb, 0, &settings, &CancelToken::new(), &|_| {}).unwrap();
+    assert!(c.result.coverage.ignored_pixels > 0);
+    assert!(c.result.changes.iter().all(|ch| !ch.bounds_revised.intersects(&region)), "{:?}", c.result.changes);
+    for t in pair.truth.iter().filter(|t| !t.bounds.inflate(6.0).intersects(&region)) {
+        assert!(detected(&c, &t.bounds), "missed {} outside the ignore region", t.description);
+    }
+    assert_ne!(c.result.comparison_id, base.result.comparison_id, "settings are part of the comparison id");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Manual alignment from two control point pairs reproduces the automatic
+/// result on a rotated, scaled and shifted revision.
+#[test]
+fn manual_alignment_from_control_points_matches_automatic_alignment() {
+    let spec = PairSpec {
+        presentation: Presentation { scale: 1.1, rotation_deg: 1.5, translate: (30.0, -20.0), stroke_scale: 1.0, ..Default::default() },
+        ..PairSpec::clean(77, 4)
+    };
+    let (auto, pair) = run(&spec);
+    let t = pair.truth_transform;
+    // Two well separated points of the original and where the truth sends them.
+    let pts = [Point::new(200.0, 180.0), Point::new(1500.0, 1000.0)];
+    let pairs: Vec<(Point, Point)> = pts.iter().map(|&p| (p, t.apply(p))).collect();
+    let manual = plandiff_registration::transform_from_control_points(&pairs).unwrap();
+    let settings = ComparisonSettings { manual_transform: Some(manual), ..Default::default() };
+    let a = page_from_raster(pair.original.clone(), "rev-a.png", Some(150.0));
+    let b = page_from_raster(pair.revised.clone(), "rev-b.png", Some(150.0));
+    let c = compare_pages(a, b, &settings, &CancelToken::new(), &|_| {}).unwrap();
+    assert_eq!(c.result.registration.kind, TransformKind::Manual);
+    assert!(c.result.authoritative);
+    for tr in &pair.truth {
+        assert!(detected(&c, &tr.bounds), "missed {}", tr.description);
+    }
+    assert_eq!(c.result.changes.len(), auto.result.changes.len());
+}
+
+/// Points picked in the viewer (aligned original vs revised) become a manual
+/// alignment in original-sheet coordinates; ignore areas are clamped to the
+/// sheet; bad input is refused.
+#[test]
+fn rerun_settings_from_viewer_points_and_areas() {
+    let spec = PairSpec {
+        presentation: Presentation { scale: 1.05, rotation_deg: -1.0, translate: (12.0, 25.0), stroke_scale: 1.0, ..Default::default() },
+        ..PairSpec::clean(78, 3)
+    };
+    let (auto, _) = run(&spec);
+    let r = &auto.result;
+    // The reviewer sees a residual offset of (3, -2) px and marks it at two spots.
+    let shown = [Point::new(300.0, 250.0), Point::new(1400.0, 950.0)];
+    let pairs: Vec<_> = shown.iter().map(|&p| (p, Point::new(p.x + 3.0, p.y - 2.0))).collect();
+    let s = rerun_settings(r, None, Some(pairs.clone())).unwrap();
+    let t = s.manual_transform.unwrap();
+    for (p, q) in &pairs {
+        let got = t.apply(r.registration.inverse_transform.apply(*p));
+        assert!((got.x - q.x).abs() < 1e-6 && (got.y - q.y).abs() < 1e-6, "{got:?} vs {q:?}");
+    }
+    // Picking the same spot on both sides keeps the automatic alignment.
+    let same: Vec<_> = shown.iter().map(|&p| (p, p)).collect();
+    let t = rerun_settings(r, None, Some(same)).unwrap().manual_transform.unwrap();
+    let a = r.registration.transform;
+    assert!((t.a - a.a).abs() < 1e-9 && (t.b - a.b).abs() < 1e-9 && (t.tx - a.tx).abs() < 1e-6 && (t.ty - a.ty).abs() < 1e-6);
+    // Empty list returns to automatic; None keeps.
+    let mut prev = r.clone();
+    prev.settings.manual_transform = Some(t);
+    assert!(rerun_settings(&prev, None, Some(vec![])).unwrap().manual_transform.is_none());
+    assert!(rerun_settings(&prev, None, None).unwrap().manual_transform.is_some());
+    // Coincident points, implausible scale and non-finite values are refused.
+    let p = Point::new(10.0, 10.0);
+    assert!(rerun_settings(r, None, Some(vec![(p, p), (p, Point::new(20.0, 20.0))])).is_err());
+    assert!(rerun_settings(r, None, Some(vec![(p, p), (Point::new(11.0, 10.0), Point::new(900.0, 10.0))])).is_err());
+    assert!(rerun_settings(r, None, Some(vec![(Point::new(f64::NAN, 0.0), p)])).is_err());
+    // Areas: reversed corners fixed, clamped to the sheet, slivers and NaN dropped.
+    let (w, h) = (r.revised.width_px as f64, r.revised.height_px as f64);
+    let s = rerun_settings(
+        r,
+        Some(vec![
+            plandiff_contracts::Rect { x0: 200.0, y0: 90.0, x1: 100.0, y1: 10.0 },
+            plandiff_contracts::Rect::new(-50.0, h - 20.0, 40.0, h + 300.0),
+            plandiff_contracts::Rect::new(10.0, 10.0, 10.5, 90.0),
+            plandiff_contracts::Rect::new(f64::NAN, 0.0, 5.0, 5.0),
+            plandiff_contracts::Rect::new(w + 10.0, 0.0, w + 50.0, 50.0),
+        ]),
+        None,
+    )
+    .unwrap();
+    assert_eq!(s.ignore_regions, vec![plandiff_contracts::Rect::new(100.0, 10.0, 200.0, 90.0), plandiff_contracts::Rect::new(0.0, h - 20.0, 40.0, h)]);
+    assert!(rerun_settings(r, Some(vec![plandiff_contracts::Rect::new(0.0, 0.0, 5.0, 5.0); MAX_IGNORE_REGIONS + 1]), None).is_err());
 }

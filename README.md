@@ -13,7 +13,8 @@ or code compliance.
 
 ## Status
 
-Early development (milestones M0 to M4 of `docs/IMPLEMENTATION_PLAN.md`).
+Early development (milestones M0 to M5, M7 workspace tools and M8 of
+`docs/IMPLEMENTATION_PLAN.md`; work is on stacked feature branches).
 See `docs/PROGRESS.md` for the exact state, verified test results and next steps,
 and `docs/BENCHMARKS.md` for measured accuracy.
 
@@ -23,7 +24,8 @@ What works today:
   size limits, magic-byte format detection and safe failure on damaged files.
 - Automatic similarity registration (shift, rotation including quarter turns,
   scale/DPI) with measured residuals and an explicit reliability verdict, plus
-  manual alignment from control points (CLI).
+  manual alignment from control points (in the app by picking two or more
+  matching points, or in the CLI).
 - Deterministic raster comparison with tolerance-based differencing, grouping,
   move candidates, coverage-aware reporting and evidence layers.
 - For vector PDFs: native geometry comparison (insensitive to how the PDF was
@@ -31,12 +33,16 @@ What works today:
   with the raster result into one traceable change list.
 - A Tauri 2 desktop workspace: overlay, side-by-side, swipe, blink, original,
   revised, changes-only and heatmap views; change list, filters, search,
-  review states, comments and JSON/CSV export.
+  review states and comments; a magnifier, a measuring tool (pixels, paper
+  millimetres and real lengths at a drawing scale), ignore areas drawn on the
+  sheet and two-point manual alignment, each re-running the comparison.
+- Project files (one SQLite file with the drawings embedded, atomic save,
+  backup and crash recovery) and validated PDF (including Arabic text), Excel,
+  CSV and JSON reports with review history.
 - A CLI for inspection, comparison, synthetic fixtures and benchmarks.
 
 Not built yet: DXF import, OCR for scanned text, drawing-set/sheet matching,
-project files and persistence, PDF/XLSX reports, licensing, Windows installer
-verification. See `docs/KNOWN_LIMITATIONS.md`.
+PDF layer controls, licensing, Windows installer verification. See `docs/KNOWN_LIMITATIONS.md`.
 
 ## Build and run
 
