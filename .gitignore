@@ -6,3 +6,4 @@ dist/
 /out/
 /apps/desktop/src-tauri/gen/
 /tests/output/
+plandiff-out/

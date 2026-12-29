@@ -1,6 +1,0 @@
-id,sheet,original_revision,revised_revision,category,origin,review_status,confidence,x0,y0,x1,y1,orig_x0,orig_y0,orig_x1,orig_y1,added_px,removed_px,mean_separation_px,displacement_x,displacement_y,related_ids,uncertainty,comments
-"chg-f60f5737a3c99778","A101-rev2#p1","A101-rev1","A101-rev2","Added","Machine detection","Pending",0.970,2385,128,2407,1630,2385,128,2407,1630,1543,0,32.00,,,"","",""
-"chg-c355962bade74888","A101-rev2#p1","A101-rev1","A101-rev2","Modified","Machine detection","Pending",0.970,1978,566,2324,714,1978,566,2324,714,777,722,30.95,,,"","",""
-"chg-80dc4e064466b5cb","A101-rev2#p1","A101-rev1","A101-rev2","Modified","Machine detection","Pending",0.970,1457,1295,1803,1443,1457,1295,1803,1443,705,760,30.79,,,"","",""
-"chg-419bd20bfa9792f6","A101-rev2#p1","A101-rev1","A101-rev2","Modified","Machine detection","Pending",0.970,249,1357,595,1505,249,1357,595,1505,744,685,30.74,,,"","",""
-"chg-c394f1b32afce233","A101-rev2#p1","A101-rev1","A101-rev2","Modified","Machine detection","Pending",0.970,666,1357,1012,1505,666,1357,1012,1505,780,759,31.02,,,"","",""
