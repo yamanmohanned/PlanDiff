@@ -1,8 +1,9 @@
 import { create } from "zustand";
-import type { Point, Rect, ChangeRecord, ComparisonResult, DocumentInfo, OpenedProject, ProjectInfo, RecoveryEntry, ReportSettings, ReviewStatus } from "../contracts";
+import type { Point, Rect, SetMatch, ChangeRecord, ComparisonResult, DocumentInfo, OpenedProject, ProjectInfo, RecoveryEntry, ReportSettings, ReviewStatus } from "../contracts";
 import { api, pickProjectSavePath, pickProjectToOpen, type LayerName } from "../api";
 import { suggestedFileName } from "./project";
 import type { Tool } from "../viewer/tools";
+import { pairsToCompare } from "./sets";
 import { EMPTY_FILTER, type ChangeFilter } from "./filters";
 
 export type ViewMode = "overlay" | "side" | "swipe" | "blink" | "original" | "revised" | "changes" | "heatmap";
@@ -95,6 +96,16 @@ interface State {
   setAlignPairs: (p: { a: Point | null; b: Point | null }[]) => void;
   setMeasureLine: (m: { a: Point; b: Point } | null) => void;
   setDrawingScale: (s: string) => void;
+  // Sheet matching
+  setMatch: SetMatch | null;
+  matching: { jobId: string; set: string; done: number; total: number } | null;
+  /** Set while "Compare all" works through the pairs. */
+  batch: { done: number; total: number; cancelled: boolean } | null;
+  matchSheets: () => Promise<void>;
+  cancelMatching: () => Promise<void>;
+  comparePair: (originalPage: number, revisedPage: number) => Promise<boolean>;
+  compareAll: () => Promise<void>;
+  stopBatch: () => void;
   /** Compare the current comparison's documents again with new ignore areas or a manual alignment. */
   rerun: (change: { ignoreRegions?: Rect[]; controlPoints?: [Point, Point][] }) => Promise<void>;
 }
@@ -117,7 +128,7 @@ export const useStore = create<State>((set, get) => ({
   reviewer: saved("plandiff.reviewer", ""),
   theme: saved("plandiff.theme", "dark") as "dark" | "light",
   changeOpacity: 0.85,
-  setSource: (slot, s) => set({ [slot]: s } as Partial<State>),
+  setSource: (slot, s) => set({ [slot]: s, setMatch: null } as Partial<State>),
   setPage: (slot, page) => {
     const cur = get()[slot];
     if (cur) set({ [slot]: { ...cur, page } } as Partial<State>);
@@ -212,7 +223,7 @@ export const useStore = create<State>((set, get) => ({
   newProject: async () => {
     if (get().phase === "running" || !(await get().askUnsaved("start a new project"))) return;
     const project = await api.newProject();
-    set({ project, notes: [], result: null, layers: {}, selectedId: null, phase: "idle", original: null, revised: null });
+    set({ project, notes: [], result: null, layers: {}, selectedId: null, phase: "idle", original: null, revised: null, setMatch: null });
   },
   openProject: async (path) => {
     if (get().phase === "running" || !(await get().askUnsaved("open another project"))) return;
@@ -297,6 +308,51 @@ export const useStore = create<State>((set, get) => ({
   },
   dismissNotes: () => set({ notes: [] }),
 
+  setMatch: null,
+  matching: null,
+  batch: null,
+  matchSheets: async () => {
+    const { original, revised } = get();
+    if (!original || !revised || get().matching || get().phase === "running") return;
+    const jobId = `match-${Date.now()}`;
+    set({ matching: { jobId, set: "original", done: 0, total: original.info.pages.length }, setMatch: null, error: null });
+    try {
+      const m = await api.matchSheets({ jobId, originalPath: original.path, revisedPath: revised.path });
+      if (get().matching?.jobId === jobId) set({ setMatch: m, matching: null });
+    } catch (e) {
+      const msg = String(e);
+      if (get().matching?.jobId === jobId) set({ matching: null, error: msg.includes("cancelled") ? null : `The sheets could not be matched: ${msg}` });
+    }
+  },
+  cancelMatching: async () => {
+    const m = get().matching;
+    if (m) await api.cancel(m.jobId);
+  },
+  comparePair: async (originalPage, revisedPage) => {
+    const { original, revised } = get();
+    if (!original || !revised || get().phase === "running") return false;
+    set({ original: { ...original, page: originalPage }, revised: { ...revised, page: revisedPage } });
+    await get().run();
+    return get().phase === "done";
+  },
+  compareAll: async () => {
+    const { setMatch, original, revised } = get();
+    if (!setMatch || !original || !revised || get().batch) return;
+    const todo = pairsToCompare(setMatch, get().project?.comparisons ?? [], original.info.sha256, revised.info.sha256);
+    set({ batch: { done: 0, total: todo.length, cancelled: false } });
+    for (const p of todo) {
+      if (get().batch?.cancelled) break;
+      const ok = await get().comparePair(p.original_page, p.revised_page);
+      if (!ok) break;
+      set((s) => ({ batch: s.batch && { ...s.batch, done: s.batch.done + 1 } }));
+    }
+    set({ batch: null });
+  },
+  stopBatch: () => {
+    set((s) => ({ batch: s.batch && { ...s.batch, cancelled: true } }));
+    void get().cancel();
+  },
+
   tool: "pan",
   loupeZoom: 4,
   ignoreDraft: [],
@@ -346,7 +402,7 @@ useStore.subscribe((s, prev) => {
 function applyOpened(o: OpenedProject) {
   useStore.setState({
     project: o.project, notes: o.notes, result: null, layers: {}, selectedId: null, phase: "idle", error: null,
-    original: null, revised: null,
+    original: null, revised: null, setMatch: null,
   });
   const first = o.project.comparisons[0];
   if (first) void useStore.getState().selectComparison(first.comparison_id);

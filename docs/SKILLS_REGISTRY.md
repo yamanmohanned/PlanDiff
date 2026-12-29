@@ -11,6 +11,7 @@
 | project-persistence | `.claude/skills/project-persistence/SKILL.md` | 0.1 | Proprietary | Active | Captures the float round-trip finding and the save/verify/rename order; 15 persistence tests including injected failures |
 | report-engineering | `.claude/skills/report-engineering/SKILL.md` | 0.1 | Proprietary | Active | Captures the read-back validation design and the column-width finding (wrapped category labels broke row validation until columns were sized to fit every label) and the Arabic text-map fix found with poppler; 20 report tests |
 | workspace-tools | `.claude/skills/workspace-tools/SKILL.md` | 0.1 | Proprietary | Active | Captures the coordinate convention for picked alignment points (aligned view mapped back through the current alignment) and the re-run placement rule that keeps review decisions; 5 engine tests and 14 viewer tests |
+| sheet-matching | `.claude/skills/sheet-matching/SKILL.md` | 0.1 | Proprietary | Active | Captures the finding that shared frames made unrelated sheets score up to 0.6 until per-set shared ink was removed, and that a revised set with another margin needs per-set (not joint) removal; 8 tests and a 400-page benchmark |
 | tauri-desktop-security | `.claude/skills/tauri-desktop-security/SKILL.md` | 0.1 | Proprietary | Active | Capabilities limited to core + open/save dialogs; CSP; atomic export |
 
 ## Environment inventory (inspected, not installed into the repo)

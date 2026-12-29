@@ -2961,6 +2961,7 @@ dependencies = [
  "plandiff-eval",
  "plandiff-import",
  "plandiff-raster-diff",
+ "plandiff-sheets",
  "plandiff-synth",
  "serde_json",
 ]
@@ -2986,6 +2987,7 @@ dependencies = [
  "plandiff-import",
  "plandiff-raster-diff",
  "plandiff-registration",
+ "plandiff-sheets",
  "plandiff-synth",
  "plandiff-text-diff",
  "plandiff-vector-diff",
@@ -3004,6 +3006,7 @@ dependencies = [
  "plandiff-project",
  "plandiff-raster-diff",
  "plandiff-report",
+ "plandiff-sheets",
  "serde",
  "serde_json",
  "tauri",
@@ -3102,6 +3105,22 @@ dependencies = [
  "serde_json",
  "subsetter",
  "unicode-bidi",
+]
+
+[[package]]
+name = "plandiff-sheets"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "plandiff-contracts",
+ "plandiff-import",
+ "plandiff-synth",
+ "plandiff-text-diff",
+ "rand 0.8.8",
+ "rand_chacha",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.27",
 ]
 
 [[package]]

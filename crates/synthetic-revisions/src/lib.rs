@@ -555,6 +555,39 @@ pub fn generate_pair(spec: &PairSpec) -> Pair {
     Pair { original_scene, revised_scene, original, revised, truth_transform: to_index, truth }
 }
 
+/// A pair of drawing sets for sheet-matching tests: the revised set revises
+/// every sheet, drops sheet `drop`, adds one new sheet and is reordered.
+pub struct SetPair {
+    pub original_pdf: Vec<u8>,
+    pub revised_pdf: Vec<u8>,
+    /// True pairs (original page, revised page).
+    pub pairs: Vec<(u32, u32)>,
+    pub dropped_original: u32,
+    pub added_revised: u32,
+}
+
+pub fn generate_set_pair(seed: u64, sheets: usize, drop: usize, native_text: bool) -> SetPair {
+    let (w, h) = (1754.0, 1240.0);
+    let originals: Vec<Scene> = (0..sheets).map(|i| generate_scene(seed + i as u64, w, h)).collect();
+    let mut revised: Vec<(Option<u32>, Scene)> = originals
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| *i != drop)
+        .map(|(i, s)| (Some(i as u32), apply_changes(s, seed * 7 + i as u64, 3).0))
+        .collect();
+    revised.push((None, generate_scene(seed + 1000, w, h)));
+    // Deterministic reorder: reverse, then rotate.
+    revised.reverse();
+    let k = 2.min(revised.len().saturating_sub(1));
+    revised.rotate_left(k);
+    let o = render::PdfOptions { native_text, equivalent_rewrite: false };
+    let original_pdf = render::to_pdf_set(&originals, UNITS_DPI, o);
+    let revised_pdf = render::to_pdf_set(&revised.iter().map(|(_, s)| s.clone()).collect::<Vec<_>>(), UNITS_DPI, o);
+    let pairs = revised.iter().enumerate().filter_map(|(j, (i, _))| i.map(|i| (i, j as u32))).collect();
+    let added_revised = revised.iter().position(|(i, _)| i.is_none()).unwrap_or(0) as u32;
+    SetPair { original_pdf, revised_pdf, pairs, dropped_original: drop as u32, added_revised }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

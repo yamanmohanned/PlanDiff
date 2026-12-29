@@ -24,8 +24,18 @@
 ## Formats and scope
 
 - DXF, SVG, DWG and IFC are not supported yet (DWG/IFC are future work pending
-  licensing review). Multi-page PDFs are compared page by page; drawing-set and
-  sheet matching are not implemented.
+  licensing review). Multi-page PDFs are compared page by page; "Match sheets"
+  pairs the sheets of two sets first.
+- Sheet matching was measured on synthetic sets only (generated floor plans,
+  each sheet clearly different). Real sets with many near-identical sheets
+  (typical floors, details) and outlined or scanned text rely on appearance
+  alone and are more likely to be marked "check" or paired wrongly; pairs found
+  only by whole-sheet appearance are always marked "check". A removed sheet and
+  an added sheet that look alike can be paired as one revised sheet (marked
+  "check"). Sheet numbers are read from native PDF text only (no OCR), and the
+  number format is letters, optional separator, digits (A-101, S2.01, M101).
+- Comparison names in the project list show file names and pages, not sheet
+  numbers.
 - Vector comparison does not yet compare layers (optional content), colours or
   dash patterns, and treats paper-coloured masking fills as geometry (they
   match when both revisions have them). Blocks/instances are flattened.

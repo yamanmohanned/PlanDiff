@@ -108,3 +108,11 @@ export interface ProjectInfo {
 export interface OpenedProject { project: ProjectInfo; notes: string[]; recoveredFromBackup: boolean }
 export interface EvidenceCheck { comparisonId: string; matchesSaved: boolean; note: string | null }
 export interface RecoveryEntry { projectId: string; name: string; originalPath: string | null; autosavedAtMs: number; comparisons: number }
+
+/** Sheet matching between two drawing sets (`crates/sheet-matching`). */
+export interface SheetSummary { page_index: number; sheet_id: string | null; width: number; height: number; word_count: number }
+export interface SheetPair { original_page: number; revised_page: number; score: number; reasons: string[]; needs_review: boolean }
+export interface SetMatch {
+  original: SheetSummary[]; revised: SheetSummary[]; pairs: SheetPair[];
+  unmatched_original: number[]; unmatched_revised: number[]; notes: string[];
+}

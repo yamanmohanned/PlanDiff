@@ -2,6 +2,46 @@
 
 Resume from here. Keep entries short and evidence-based.
 
+## 2026-12-29: Drawing-set sheet matching, scenario 11 (branch `feature/sheet-matching`)
+
+**Base:** `feature/m7-workspace-tools` at 0d55591. Started on Yaman's pick
+"sheet matching". Same environment and single model as below.
+
+### Implemented
+
+- `crates/sheet-matching` (`plandiff-sheets`): page fingerprints (sheet number
+  from native text near the title block, words, paper size, 48 x 34 ink map
+  with the set's shared parts removed); pair score from appearance (sharp and
+  blurred correlation), shared words, sheet numbers (same +0.35, different
+  -0.35) and paper size; Hungarian assignment over the whole set; second pass
+  by whole-sheet appearance for leftovers (always "check"); notes for duplicate
+  sheet numbers and sets without text.
+- Synthetic set pairs (`generate_set_pair`, multi-page `to_pdf_set`); CLI
+  `plandiff match-sets` and `plandiff synth-set`.
+- Pipeline warns when the two compared pages carry different sheet numbers.
+- Desktop: "Drawing sets" panel when a source has several pages: Match sheets
+  (cancellable, progress), pair list with sheet numbers, evidence and "check"
+  marks, Compare per pair or "Compare N" for all pairs not compared yet,
+  Show for compared pairs, removed and new sheets listed.
+
+### Verified results
+
+| Check | Result |
+|---|---|
+| `cargo test --release --workspace` | 103 passed, 0 failed (10 new: 8 sheet matching incl. assignment vs brute force, 1 sheet-number warning) |
+| `pnpm test` / `pnpm build` / `tsc` | 33 passed (3 new) / OK / OK |
+| Benchmark, 20 synthetic set pairs of 10 sheets | 180/180 pairs right with and without native text; 40/40 removed and added sheets left unmatched; 400 pages in 2.0 s |
+| Real window on Linux (Xvfb) | Opened an 8-sheet set pair; Match sheets found 7 pairs, 1 removed, 1 new (as generated); "Compare 7" ran all seven, each with the 3 changes the generator made; comparing page 1 with page 1 (different sheets) shows the sheet-number warning |
+| GitHub CI | see below |
+
+Not verified: real drawing sets, Windows runtime.
+
+### Next actions
+
+1. Owner review of the seven stacked branches.
+2. Real drawing sets for sheet matching and comparison (needs files from the owner).
+3. PDF layer controls; tiled rendering for A0.
+
 ## 2026-12-29: M7 workspace tools (branch `feature/m7-workspace-tools`)
 
 **Base:** `feature/arabic-pdf-reports` at c231f89. Started on Yaman's pick

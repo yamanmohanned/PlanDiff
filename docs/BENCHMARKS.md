@@ -5,6 +5,22 @@ All numbers below were measured on 2026-12-28 in a cloud Linux container
 commit that added this file. They are **synthetic** results; real-world
 validation has not been done (see `KNOWN_LIMITATIONS.md`).
 
+## Sheet matching (2026-12-29, Linux container, release build)
+
+Synthetic set pairs (`benchmark_random_sets`, seeds 1,000,001+, not used by
+the tests): 20 set pairs of 10 sheets; the revised set revises every sheet
+(3 changes each), drops one sheet, adds one and is reordered.
+
+| Text | Pairs right | Wrong | Missed | Marked "check" | Removed/added left unmatched | Time |
+|---|---|---|---|---|---|---|
+| Native PDF text (sheet numbers) | 180 / 180 | 0 | 0 | 0 | 40 / 40 | 400 pages in 2.0 s |
+| Outlined text (appearance only) | 180 / 180 | 0 | 0 | 0 | 40 / 40 | 400 pages in 2.0 s |
+
+CLI on a 50-sheet set pair (`plandiff synth-set --sheets 50`): 49 / 49 pairs
+right, removed and added sheets unmatched, 1.1 s for 100 pages, with and
+without native text. These synthetic sheets differ more from each other than
+many real sets do; see `KNOWN_LIMITATIONS.md`.
+
 ## Workspace tools re-run (2026-12-29, Linux container, release build)
 
 Re-running a comparison from embedded drawings with changed settings

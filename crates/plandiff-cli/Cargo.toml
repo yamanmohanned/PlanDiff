@@ -16,5 +16,6 @@ plandiff-eval.workspace = true
 plandiff-synth.workspace = true
 plandiff-raster-diff.workspace = true
 plandiff-import.workspace = true
+plandiff-sheets.workspace = true
 serde_json.workspace = true
 clap = { version = "4", features = ["derive"] }

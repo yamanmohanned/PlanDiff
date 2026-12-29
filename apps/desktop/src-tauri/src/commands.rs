@@ -624,6 +624,51 @@ pub async fn rerun_comparison(app: AppHandle, state: State<'_, AppState>, reques
     Ok(Rerun { result, replaced })
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MatchRequest {
+    job_id: String,
+    original_path: String,
+    revised_path: String,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MatchProgress {
+    job_id: String,
+    /// "original" or "revised".
+    set: &'static str,
+    done: usize,
+    total: usize,
+}
+
+/// Pair the sheets of two drawing sets. Read-only: nothing is added to the
+/// project until the reviewer compares a pair.
+#[tauri::command]
+pub async fn match_sheets(app: AppHandle, state: State<'_, AppState>, request: MatchRequest) -> Result<plandiff_sheets::SetMatch, String> {
+    let token = CancelToken::new();
+    state.jobs.lock().map_err(err)?.insert(request.job_id.clone(), token.clone());
+    let job = request.job_id.clone();
+    let outcome = tauri::async_runtime::spawn_blocking(move || -> Result<plandiff_sheets::SetMatch, String> {
+        let limits = plandiff_import::ImportLimits::default();
+        let mut sets = Vec::new();
+        for (set, path) in [("original", &request.original_path), ("revised", &request.revised_path)] {
+            let p = PathBuf::from(path);
+            let bytes = plandiff_import::read_source(&p, &limits).map_err(err)?;
+            let fps = plandiff_sheets::fingerprint_document(&bytes, &file_name(&p), &limits, &|| token.is_cancelled(), &|done, total| {
+                let _ = app.emit("match-progress", MatchProgress { job_id: job.clone(), set, done, total });
+            })
+            .map_err(err)?;
+            sets.push(fps);
+        }
+        Ok(plandiff_sheets::match_sets(&sets[0], &sets[1]))
+    })
+    .await
+    .map_err(err);
+    state.jobs.lock().map_err(err)?.remove(&request.job_id);
+    outcome?
+}
+
 // ---------------------------------------------------------------- autosave and recovery
 
 fn recovery_dir(app: &AppHandle) -> Option<PathBuf> {

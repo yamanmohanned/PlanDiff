@@ -48,6 +48,10 @@ export function App() {
         if (await useStore.getState().askUnsaved("close PlanDiff")) await api.quit();
       }));
       unsub.push(await listen<{ jobId: string; stage: string }>("comparison-progress", (e) => useStore.getState().setStage(e.payload.jobId, e.payload.stage)));
+      unsub.push(await listen<{ jobId: string; set: string; done: number; total: number }>("match-progress", (e) => {
+        const m = useStore.getState().matching;
+        if (m && m.jobId === e.payload.jobId) useStore.setState({ matching: { ...m, ...e.payload } });
+      }));
       const { getCurrentWebview } = await import("@tauri-apps/api/webview");
       unsub.push(await getCurrentWebview().onDragDropEvent(async (e) => {
         if (e.payload.type !== "drop") return;

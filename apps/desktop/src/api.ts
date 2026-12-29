@@ -1,6 +1,6 @@
 import type {
   ChangeRecord, ComparisonResult, ComparisonSettings, DocumentInfo, EvidenceCheck, OpenedProject, ProjectInfo, RecoveryEntry,
-  Point, Rect, ReportSettings, ReviewStatus,
+  Point, Rect, ReportSettings, ReviewStatus, SetMatch,
 } from "./contracts";
 
 export type ReportFormat = "pdf" | "xlsx" | "csv" | "json";
@@ -27,6 +27,7 @@ export const api = {
   }) => invoke<ComparisonResult>("run_comparison", { request }),
   rerun: (request: { jobId: string; comparisonId: string; ignoreRegions?: Rect[]; controlPoints?: [Point, Point][] }) =>
     invoke<{ result: ComparisonResult; replaced: boolean }>("rerun_comparison", { request }),
+  matchSheets: (request: { jobId: string; originalPath: string; revisedPath: string }) => invoke<SetMatch>("match_sheets", { request }),
   cancel: (jobId: string) => invoke<boolean>("cancel_comparison", { jobId }),
   layer: async (comparisonId: string, layer: LayerName): Promise<ImageBitmap> => {
     const bytes = await invoke<ArrayBuffer>("get_layer", { comparisonId, layer });

@@ -44,6 +44,10 @@
 
 ## Planned subsystems
 
-`sheet-matching`, DXF import and OCR. Implemented
-since this list was written: `vector-diff`, `text-diff`, `change-fusion` (M5)
+DXF import and OCR. Implemented
+since this list was written: `vector-diff`, `text-diff`, `change-fusion` (M5),
+`sheet-matching` (`plandiff-sheets`: fingerprints each page by sheet number,
+words, paper size and a coarse ink map with the set's shared parts removed,
+then pairs the sets with an optimal assignment; see `TEST_STRATEGY.md`
+scenario 11),
 `project-format` and `report-engine` (M8, see `PROJECT_FORMAT.md`). Each will consume and produce `contracts` types.

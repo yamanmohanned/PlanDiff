@@ -15,6 +15,7 @@ members = [
     "crates/plandiff-cli",
     "crates/project-format",
     "crates/report-engine",
+    "crates/sheet-matching",
     "apps/desktop/src-tauri",
 ]
 
@@ -53,6 +54,7 @@ plandiff-synth = { path = "crates/synthetic-revisions" }
 plandiff-eval = { path = "crates/evaluation" }
 plandiff-project = { path = "crates/project-format" }
 plandiff-report = { path = "crates/report-engine" }
+plandiff-sheets = { path = "crates/sheet-matching" }
 
 [profile.dev.package."*"]
 opt-level = 2

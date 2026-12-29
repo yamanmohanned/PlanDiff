@@ -308,3 +308,24 @@ fn rerun_settings_from_viewer_points_and_areas() {
     assert_eq!(s.ignore_regions, vec![plandiff_contracts::Rect::new(100.0, 10.0, 200.0, 90.0), plandiff_contracts::Rect::new(0.0, h - 20.0, 40.0, h)]);
     assert!(rerun_settings(r, Some(vec![plandiff_contracts::Rect::new(0.0, 0.0, 5.0, 5.0); MAX_IGNORE_REGIONS + 1]), None).is_err());
 }
+
+/// Comparing two different sheets of a set warns that the sheet numbers differ.
+#[test]
+fn different_sheet_numbers_are_warned() {
+    use plandiff_synth::render::{to_pdf_with, PdfOptions};
+    let o = PdfOptions { native_text: true, equivalent_rewrite: false };
+    let a = plandiff_synth::generate_scene(31, 1754.0, 1240.0);
+    let b = plandiff_synth::generate_scene(32, 1754.0, 1240.0);
+    let pa = to_pdf_with(&a, plandiff_synth::UNITS_DPI, o);
+    let pb = to_pdf_with(&b, plandiff_synth::UNITS_DPI, o);
+    let pa2 = to_pdf_with(&plandiff_synth::apply_changes(&a, 4, 2).0, plandiff_synth::UNITS_DPI, o);
+    let run = |x: &[u8], y: &[u8]| {
+        compare_bytes(SourceBytes { bytes: x, file_name: "a.pdf", page: 0 }, SourceBytes { bytes: y, file_name: "b.pdf", page: 0 }, &ComparisonSettings::default(), &CancelToken::new(), &|_| {}).unwrap()
+    };
+    let wrong = run(&pa, &pb);
+    let ids = (a.elements.iter().find_map(|e| e.text.clone().filter(|t| t.starts_with("A-"))), b.elements.iter().find_map(|e| e.text.clone().filter(|t| t.starts_with("A-"))));
+    assert_ne!(ids.0, ids.1, "fixture needs two sheet numbers");
+    assert!(wrong.result.warnings.iter().any(|w| w.starts_with("The sheet numbers differ")), "{:?}", wrong.result.warnings);
+    let right = run(&pa, &pa2);
+    assert!(!right.result.warnings.iter().any(|w| w.starts_with("The sheet numbers differ")), "{:?}", right.result.warnings);
+}

@@ -111,7 +111,8 @@ fn rewrite(p: &Prim) -> Vec<Prim> {
     }
 }
 
-pub fn to_pdf_with(scene: &Scene, units_dpi: f32, opts: PdfOptions) -> Vec<u8> {
+/// Content stream of one page and its size in points.
+fn page_content(scene: &Scene, units_dpi: f32, opts: PdfOptions) -> (String, f32, f32) {
     use crate::scene::ElementKind as K;
     let k = 72.0 / units_dpi;
     let page_h = scene.height * k;
@@ -192,17 +193,30 @@ pub fn to_pdf_with(scene: &Scene, units_dpi: f32, opts: PdfOptions) -> Vec<u8> {
             }
         }
     }
-    let objs = [
+    (c, scene.width * k, page_h)
+}
+
+pub fn to_pdf_with(scene: &Scene, units_dpi: f32, opts: PdfOptions) -> Vec<u8> {
+    to_pdf_set(std::slice::from_ref(scene), units_dpi, opts)
+}
+
+/// A multi-page PDF, one scene per page (a drawing set).
+pub fn to_pdf_set(scenes: &[Scene], units_dpi: f32, opts: PdfOptions) -> Vec<u8> {
+    let n = scenes.len();
+    // Objects: 1 catalog, 2 pages, 3 font, then per page: page, contents.
+    let mut objs = vec![
         "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
-        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
-        format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {:.3} {:.3}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
-            scene.width * k,
-            page_h
-        ),
-        format!("<< /Length {} >>\nstream\n{}endstream", c.len(), c),
+        format!("<< /Type /Pages /Kids [{}] /Count {n} >>", (0..n).map(|i| format!("{} 0 R", 4 + 2 * i)).collect::<Vec<_>>().join(" ")),
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_string(),
     ];
+    for (i, scene) in scenes.iter().enumerate() {
+        let (c, w, h) = page_content(scene, units_dpi, opts);
+        objs.push(format!(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w:.3} {h:.3}] /Contents {} 0 R /Resources << /Font << /F1 3 0 R >> >> >>",
+            5 + 2 * i
+        ));
+        objs.push(format!("<< /Length {} >>\nstream\n{}endstream", c.len(), c));
+    }
     let mut out = b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec();
     let mut offsets = Vec::new();
     for (i, o) in objs.iter().enumerate() {

@@ -1,0 +1,20 @@
+[package]
+name = "plandiff-sheets"
+description = "Matches the sheets of two drawing sets (multi-page PDFs or images) by sheet number, text and appearance, so reordered, added and removed sheets are paired or flagged."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+plandiff-contracts.workspace = true
+plandiff-import.workspace = true
+plandiff-text-diff.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+plandiff-synth.workspace = true
+rand.workspace = true
+rand_chacha.workspace = true
+serde_json.workspace = true
+image.workspace = true

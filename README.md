@@ -39,9 +39,11 @@ What works today:
 - Project files (one SQLite file with the drawings embedded, atomic save,
   backup and crash recovery) and validated PDF (including Arabic text), Excel,
   CSV and JSON reports with review history.
-- A CLI for inspection, comparison, synthetic fixtures and benchmarks.
+- Drawing sets: "Match sheets" pairs the sheets of two multi-page sets even when
+  reordered, with sheets added or removed, and compares the pairs in one go.
+- A CLI for inspection, comparison, sheet matching, synthetic fixtures and benchmarks.
 
-Not built yet: DXF import, OCR for scanned text, drawing-set/sheet matching,
+Not built yet: DXF import, OCR for scanned text,
 PDF layer controls, licensing, Windows installer verification. See `docs/KNOWN_LIMITATIONS.md`.
 
 ## Build and run
@@ -80,6 +82,7 @@ pnpm tauri build   # production bundle (Windows: NSIS/MSI)
 | `crates/change-fusion` | Merges raster, vector and text evidence into one change list |
 | `crates/application-core` | Pipeline orchestration, cancellation, report export |
 | `crates/report-engine` | PDF and Excel reports and their validators, review history |
+| `crates/sheet-matching` | Pairs the sheets of two drawing sets (sheet numbers, words, appearance, optimal assignment) |
 | `crates/project-format` | `.plandiff` project file: SQLite, embedded documents, atomic save, integrity checks, migrations |
 | `crates/synthetic-revisions` | Seeded floor-plan generator with exact ground truth (raster and PDF) |
 | `crates/evaluation` | Benchmark scenarios and metrics |

@@ -46,6 +46,26 @@ enum Cmd {
         #[arg(long, default_value = "synthetic")]
         out: PathBuf,
     },
+    /// Match the sheets of two drawing sets (multi-page PDFs or images).
+    MatchSets {
+        original: PathBuf,
+        revised: PathBuf,
+        /// Print the full result as JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Write a synthetic pair of drawing sets (reordered, one sheet removed, one added) with ground truth.
+    SynthSet {
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        #[arg(long, default_value_t = 6)]
+        sheets: usize,
+        /// Write text as outlines (no native PDF text), like many scanned or exported sets.
+        #[arg(long)]
+        outlined_text: bool,
+        #[arg(long, default_value = "synthetic-set")]
+        out: PathBuf,
+    },
     /// Run the benchmark suite and print a Markdown table.
     Eval {
         #[arg(long, default_value = "dev")]
@@ -135,6 +155,53 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             println!("timings: {:?}", r.timings);
             println!("written to {}", out.display());
+        }
+        Cmd::MatchSets { original, revised, json } => {
+            let limits = plandiff_import::ImportLimits::default();
+            let fp = |p: &PathBuf| -> Result<_, Box<dyn std::error::Error>> {
+                let bytes = plandiff_import::read_source(p, &limits)?;
+                let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                Ok(plandiff_sheets::fingerprint_document(&bytes, &name, &limits, &|| false, &|_, _| {})?)
+            };
+            let t = std::time::Instant::now();
+            let m = plandiff_sheets::match_sets(&fp(&original)?, &fp(&revised)?);
+            if json {
+                println!("{}", serde_json::to_string_pretty(&m)?);
+            } else {
+                let id = |set: &[plandiff_sheets::SheetSummary], p: u32| set.iter().find(|s| s.page_index == p).and_then(|s| s.sheet_id.clone()).unwrap_or_else(|| "-".into());
+                println!("original page | sheet | revised page | sheet | score | review | evidence");
+                for p in &m.pairs {
+                    println!(
+                        "{} | {} | {} | {} | {:.2} | {} | {}",
+                        p.original_page + 1, id(&m.original, p.original_page), p.revised_page + 1, id(&m.revised, p.revised_page), p.score,
+                        if p.needs_review { "check" } else { "" }, p.reasons.join("; ")
+                    );
+                }
+                for p in &m.unmatched_original {
+                    println!("{} | {} | - | - | | | no match in the revised set", p + 1, id(&m.original, *p));
+                }
+                for p in &m.unmatched_revised {
+                    println!("- | - | {} | {} | | | new in the revised set", p + 1, id(&m.revised, *p));
+                }
+                for n in &m.notes {
+                    println!("note: {n}");
+                }
+                eprintln!("matched in {:.2} s", t.elapsed().as_secs_f64());
+            }
+        }
+        Cmd::SynthSet { seed, sheets, outlined_text, out } => {
+            let sheets = sheets.clamp(2, 200);
+            let p = plandiff_synth::generate_set_pair(seed, sheets, sheets / 2, !outlined_text);
+            std::fs::create_dir_all(&out)?;
+            std::fs::write(out.join("original-set.pdf"), &p.original_pdf)?;
+            std::fs::write(out.join("revised-set.pdf"), &p.revised_pdf)?;
+            let truth = serde_json::json!({
+                "pairs (original page, revised page), 0-based": p.pairs,
+                "removed original page": p.dropped_original,
+                "added revised page": p.added_revised,
+            });
+            std::fs::write(out.join("truth.json"), serde_json::to_string_pretty(&truth)?)?;
+            println!("wrote a {sheets}-sheet set pair to {}", out.display());
         }
         Cmd::Synth { seed, changes, width, height, out } => {
             let mut spec = plandiff_synth::PairSpec::clean(seed, changes);

@@ -11,5 +11,6 @@
 | M6 | Optional semantic classification | Only if it beats rules on holdout | Not started |
 | M7 | Workspace polish (magnifier, measurement, layers, manual registration UI) | Visual review of real windows | Magnifier, measuring, ignore areas and two-point manual alignment done (2026-12-29, branch `feature/m7-workspace-tools`); layer controls pending |
 | M8 | Review workflow persistence, revision history, PDF/XLSX reports | Review decisions survive reopen; report validation tests | Part 1 done: versioned SQLite project, atomic save, backup, corruption detection, migration, autosave and crash recovery, reopen with decisions (scenarios 13, 14). Part 2 done: PDF and Excel reports validated against the records on every export, review history in the app and reports. Pending: annotated PDF, snapshots, history across drawing revisions |
+| Sets | Drawing-set sheet matching (brief scenario 11) | Reordered, added and removed sheets paired or flagged | Done on synthetic sets (2026-12-29, branch `feature/sheet-matching`); real sets pending |
 | M9 | Real-world validation, security, performance | Licensed real revision pairs; fuzzing; A0/A1 benchmarks | Not started |
 | M10 | Windows packaging, licensing, docs, readiness | Clean Windows install verified; signed builds | Not started |

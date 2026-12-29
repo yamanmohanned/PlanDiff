@@ -270,6 +270,15 @@ pub fn compare_pages_with_native(
             } else {
                 let ta = plandiff_text_diff::tokenize(&ca.glyphs);
                 let tb = plandiff_text_diff::tokenize(&cb.glyphs);
+                let id_a = plandiff_sheets::sheet_number(&ta, ca.width_px as f64, ca.height_px as f64);
+                let id_b = plandiff_sheets::sheet_number(&tb, cb.width_px as f64, cb.height_px as f64);
+                if let (Some(x), Some(y)) = (&id_a, &id_b) {
+                    if x != y {
+                        warnings.push(format!(
+                            "The sheet numbers differ ({x} in the original, {y} in the revised). Check that these are revisions of the same sheet; for drawing sets, use Match sheets."
+                        ));
+                    }
+                }
                 let cov = &diff.layers.coverage;
                 let inside = |r: &contracts::Rect| {
                     let c = r.center();
