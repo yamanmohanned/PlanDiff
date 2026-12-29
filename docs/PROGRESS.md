@@ -32,7 +32,7 @@ Resume from here. Keep entries short and evidence-based.
 | `pnpm test` / `pnpm build` / `tsc` | 33 passed (3 new) / OK / OK |
 | Benchmark, 20 synthetic set pairs of 10 sheets | 180/180 pairs right with and without native text; 40/40 removed and added sheets left unmatched; 400 pages in 2.0 s |
 | Real window on Linux (Xvfb) | Opened an 8-sheet set pair; Match sheets found 7 pairs, 1 removed, 1 new (as generated); "Compare 7" ran all seven, each with the 3 changes the generator made; comparing page 1 with page 1 (different sheets) shows the sheet-number warning |
-| GitHub CI | see below |
+| GitHub CI run 52484932199 (commit eb59bc8) | All jobs passed: engine tests, Ubuntu desktop build, Windows desktop build and unsigned bundle |
 
 Not verified: real drawing sets, Windows runtime.
 
